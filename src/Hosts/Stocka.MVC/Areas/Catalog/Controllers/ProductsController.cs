@@ -1,5 +1,5 @@
 ﻿using Catalog.Contracts.DTOs.Product;
-using Catalog.Contracts.UseCases.CategoryCases;
+using Catalog.Contracts.Services;
 using Catalog.Contracts.UseCases.ProductCases;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,23 +15,21 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
     [Authorize(Roles = "Owner")]
     public class ProductsController : Controller
     {
-        private readonly IProductCases _productCases;
-        private readonly ICategoryCases _categoryCases;
+        private readonly ICatalogServices _catalogServices;
 
-        public ProductsController(IProductCases productCases, ICategoryCases categoryCases)
+        public ProductsController(ICatalogServices catalogServices)
         {
-            _productCases = productCases;
-            _categoryCases = categoryCases;
+            _catalogServices = catalogServices;
         }
 
         // GET: /Catalog/Products  or /Catalog/Products/Index
-        // UseCase: ListProductsQuery
+        // UseCase: ListProducts
         [HttpGet("")]
         [HttpGet("Index")]
         public async Task<IActionResult> Index()
         {
             ViewBag.Title = (Loc.IsEn ? "Products" : "المنتجات");
-            var products = await _productCases.ListProductsAsync(new ListProductsQuery { OrganizationId = null });
+            var products = await _catalogServices.ListProductsAsync();
 
             if (products == null || !products.Any())
             {
@@ -43,7 +41,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
         }
 
         // GET: /Catalog/Products/Details/{id}
-        // UseCase: RetrieveProductQuery
+        // UseCase: RetrieveProduct
         [HttpGet("Details/{id:guid}")]
         public async Task<IActionResult> Details(Guid id)
         {
@@ -53,7 +51,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
             try
             {
                 ViewBag.Title = (Loc.IsEn ? "Product details" : "تفاصيل المنتج");
-                var product = await _productCases.RetrieveProductAsync(new RetrieveProductQuery(id));
+                var product = await _catalogServices.RetrieveProductAsync(id);
                 return View(product);
             }
             catch (Exception ex) when (ex is KeyNotFoundException or AggregateException)
@@ -67,7 +65,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
         }
 
         // GET: /Catalog/Products/SearchByName?name=...
-        // UseCase: RetrieveProductByNameQuery
+        // UseCase: RetrieveProductByName
         [HttpGet("SearchByName")]
         public async Task<IActionResult> SearchByName(string? name)
         {
@@ -77,7 +75,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var product = await _productCases.RetrieveProductByNameAsync(new RetrieveProductByNameQuery(name));
+                var product = await _catalogServices.RetrieveProductByNameAsync(name);
                 return View(product);
             }
             catch (KeyNotFoundException ex)
@@ -116,7 +114,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var createdProduct = await _productCases.RegisterProductAsync(command);
+                var createdProduct = await _catalogServices.RegisterProductAsync(command);
                 if (createdProduct is null)
                 {
                     await PopulateCategoriesAsync();
@@ -136,7 +134,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
         }
 
         // GET: /Catalog/Products/Edit/{id}
-        // UseCase: RetrieveProductQuery + UpdateProductCommand (GET - load existing)
+        // UseCase: RetrieveProduct + UpdateProductCommand (GET - load existing)
         [HttpGet("Edit/{id:guid}")]
         public async Task<IActionResult> Edit(Guid id)
         {
@@ -145,7 +143,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var product = await _productCases.RetrieveProductAsync(new RetrieveProductQuery(id));
+                var product = await _catalogServices.RetrieveProductAsync(id);
                 ViewBag.Title = (Loc.IsEn ? "Edit product" : "تعديل منتج");
 
                 await PopulateCategoriesAsync();
@@ -179,7 +177,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var result = await _productCases.UpdateProductAsync(command);
+                var result = await _catalogServices.UpdateProductAsync(command);
                 TempData["Success"] = (Loc.IsEn ? $"Product '{result.Name}' updated successfully." : $"تم تحديث المنتج «{result.Name}» بنجاح.");
                 return RedirectToAction(nameof(Details), new { id = result.Id });
             }
@@ -211,7 +209,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var result = await _productCases.ActivateProductAsync(new ActivateProductCommand(id));
+                var result = await _catalogServices.ActivateProductAsync(new ActivateProductCommand(id));
                 TempData["Success"] = (Loc.IsEn ? $"Product '{result.Name}' activated." : $"تم تفعيل المنتج «{result.Name}».");
             }
             catch (Exception ex) when (ex is KeyNotFoundException || ex is ArgumentException)
@@ -236,7 +234,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var result = await _productCases.DeactivateProductAsync(new DeactivateProductCommand(id));
+                var result = await _catalogServices.DeactivateProductAsync(new DeactivateProductCommand(id));
                 TempData["Success"] = (Loc.IsEn ? $"Product '{result.Name}' deactivated." : $"تم إيقاف المنتج «{result.Name}».");
             }
             catch (Exception ex) when (ex is KeyNotFoundException || ex is ArgumentException)
@@ -265,7 +263,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
         {
             try
             {
-                var categories = await _categoryCases.ListCategoriesAsync(new ListCategoriesQuery { OrganizationId = Guid.Empty });
+                var categories = await _catalogServices.ListCategoriesAsync();
                 ViewBag.Categories = new SelectList(categories, "Id", "Name");
             }
             catch

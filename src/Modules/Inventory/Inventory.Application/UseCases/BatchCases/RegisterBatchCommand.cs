@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Catalog.Contracts.UseCases.ProductCases;
+using Catalog.Contracts.Services;
 using Inventory.Application.Bindings.BatchCases;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.Batch;
@@ -18,16 +18,16 @@ public class RegisterBatchCommandHandler : IRequestHandler<RegisterBatchCommandM
 {
     private readonly IBatchRepository _batchRepository;
     private readonly ICurrentUserService _currentUser;
-    private readonly IProductCases _productCases;
+    private readonly ICatalogServices _catalogServices;
 
     public RegisterBatchCommandHandler(
         IBatchRepository batchRepository,
         ICurrentUserService currentUser,
-        IProductCases productCases)
+        ICatalogServices catalogServices)
     {
         _batchRepository = batchRepository;
         _currentUser = currentUser;
-        _productCases = productCases;
+        _catalogServices = catalogServices;
     }
 
     public async Task<BatchDto> Handle(RegisterBatchCommandMediatR request, CancellationToken cancellationToken)
@@ -45,8 +45,8 @@ public class RegisterBatchCommandHandler : IRequestHandler<RegisterBatchCommandM
 
         await _batchRepository.AddAsync(batch);
 
-        var product = await _productCases.RetrieveProductAsync(
-            new RetrieveProductQuery(batch.ProductId),
+        var product = await _catalogServices.RetrieveProductAsync(
+            batch.ProductId,
             cancellationToken);
 
         return new BatchDto(

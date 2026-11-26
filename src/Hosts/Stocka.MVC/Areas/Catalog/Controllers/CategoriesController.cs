@@ -1,4 +1,5 @@
 using Catalog.Contracts.DTOs.Category;
+using Catalog.Contracts.Services;
 using Catalog.Contracts.UseCases.CategoryCases;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,27 +14,26 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
     [Authorize(Roles = "Owner")]
     public class CategoriesController : Controller
     {
-        private readonly ICategoryCases _categoryCases;
+        private readonly ICatalogServices _catalogServices;
 
-        public CategoriesController(ICategoryCases categoryCases)
+        public CategoriesController(ICatalogServices catalogServices)
         {
-            _categoryCases = categoryCases;
+            _catalogServices = catalogServices;
         }
 
         // GET: /Catalog/Categories  or /Catalog/Categories/Index
-        // UseCase: ListCategoriesQuery
+        // UseCase: ListCategories
         [HttpGet("")]
         [HttpGet("Index")]
         public async Task<IActionResult> Index()
         {
             ViewBag.Title = (Loc.IsEn ? "Categories" : "التصنيفات");
-            var query = new ListCategoriesQuery { OrganizationId = Guid.Empty };
-            var categories = await _categoryCases.ListCategoriesAsync(query);
+            var categories = await _catalogServices.ListCategoriesAsync();
             return View(categories);
         }
 
         // GET: /Catalog/Categories/Details/{id}
-        // UseCase: RetrieveCategoryQuery
+        // UseCase: RetrieveCategory
         [HttpGet("Details/{id:guid}")]
         public async Task<IActionResult> Details(Guid id)
         {
@@ -43,7 +43,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
             try
             {
                 ViewBag.Title = (Loc.IsEn ? "Category details" : "تفاصيل التصنيف");
-                var category = await _categoryCases.RetrieveCategoryAsync(new RetrieveCategoryQuery(id));
+                var category = await _catalogServices.RetrieveCategoryAsync(id);
                 return View(category);
             }
             catch (KeyNotFoundException ex)
@@ -59,7 +59,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
         }
 
         // GET: /Catalog/Categories/SearchByName?name=...
-        // UseCase: RetrieveCategoryByNameQuery
+        // UseCase: RetrieveCategoryByName
         [HttpGet("SearchByName")]
         public async Task<IActionResult> SearchByName(string? name)
         {
@@ -69,7 +69,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var category = await _categoryCases.RetrieveCategoryByNameAsync(new RetrieveCategoryByNameQuery(name));
+                var category = await _catalogServices.RetrieveCategoryByNameAsync(name);
                 return View(category);
             }
             catch (KeyNotFoundException ex)
@@ -104,7 +104,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var result = await _categoryCases.RegisterCategoryAsync(command);
+                var result = await _catalogServices.RegisterCategoryAsync(command);
                 if (result is null)
                 {
                     ModelState.AddModelError(string.Empty, (Loc.IsEn ? "Failed to create category." : "فشل إنشاء التصنيف."));
@@ -127,7 +127,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
         }
 
         // GET: /Catalog/Categories/Edit/{id}
-        // UseCase: RetrieveCategoryQuery + UpdateCategoryCommand (GET - load current)
+        // UseCase: RetrieveCategory + UpdateCategoryCommand (GET - load current)
         [HttpGet("Edit/{id:guid}")]
         public async Task<IActionResult> Edit(Guid id)
         {
@@ -136,7 +136,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var category = await _categoryCases.RetrieveCategoryAsync(new RetrieveCategoryQuery(id));
+                var category = await _catalogServices.RetrieveCategoryAsync(id);
                 ViewBag.Title = (Loc.IsEn ? "Edit category" : "تعديل تصنيف");
                 return View(new UpdateCategoryCommand
                 {
@@ -162,7 +162,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var result = await _categoryCases.UpdateCategoryAsync(command);
+                var result = await _catalogServices.UpdateCategoryAsync(command);
                 TempData["Success"] = (Loc.IsEn ? $"Category '{result.Name}' updated successfully." : $"تم تحديث التصنيف «{result.Name}» بنجاح.");
                 return RedirectToAction(nameof(Details), new { id = result.Id });
             }
@@ -192,7 +192,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var result = await _categoryCases.ActivateCategoryAsync(new ActivateCategoryCommand(id));
+                var result = await _catalogServices.ActivateCategoryAsync(new ActivateCategoryCommand(id));
                 TempData["Success"] = (Loc.IsEn ? $"Category '{result.Name}' activated." : $"تم تفعيل التصنيف «{result.Name}».");
             }
             catch (Exception ex) when (ex is KeyNotFoundException || ex is ArgumentException)
@@ -217,7 +217,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
 
             try
             {
-                var result = await _categoryCases.DeactivateCategoryAsync(new DeactivateCategoryCommand(id));
+                var result = await _catalogServices.DeactivateCategoryAsync(new DeactivateCategoryCommand(id));
                 TempData["Success"] = (Loc.IsEn ? $"Category '{result.Name}' deactivated." : $"تم إيقاف التصنيف «{result.Name}».");
             }
             catch (Exception ex) when (ex is KeyNotFoundException || ex is ArgumentException)
