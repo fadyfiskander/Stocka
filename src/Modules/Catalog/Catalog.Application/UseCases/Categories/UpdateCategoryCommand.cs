@@ -1,4 +1,4 @@
-using Catalog.Application.Bindings.CategoryCases;
+using Catalog.Application.Common.Interfaces;
 using Catalog.Application.DTOs.Category;
 using Catalog.Application.Repositories.Commands;
 using Catalog.Contracts.DTOs.Category;
@@ -8,10 +8,13 @@ using MediatR;
 
 namespace Catalog.Application.UseCases.Categories
 {
+    public record UpdateCategoryRequest(UpdateCategoryCommand Contract)
+        : ICommand<CategoryDto>, IContractRequest<UpdateCategoryCommand>;
+
     /// <summary>
     /// Renames an existing category.
     /// </summary>
-    public class UpdateCategoryCommandHandler : IRequestHandler<UpdateCategoryCommandMediatR, CategoryDto>
+    public class UpdateCategoryCommandHandler : IRequestHandler<UpdateCategoryRequest, CategoryDto>
     {
         private readonly ICategoryRepository _categoryRepository;
 
@@ -20,7 +23,7 @@ namespace Catalog.Application.UseCases.Categories
             _categoryRepository = categoryRepository;
         }
 
-        public async Task<CategoryDto> Handle(UpdateCategoryCommandMediatR request, CancellationToken cancellationToken)
+        public async Task<CategoryDto> Handle(UpdateCategoryRequest request, CancellationToken cancellationToken)
         {
             if (request.Contract.CategoryId == Guid.Empty)
                 throw new ArgumentException("Category ID is required.", nameof(request.Contract.CategoryId));

@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Catalog.Application.Bindings.CategoryCases;
+using Catalog.Application.Common.Interfaces;
 using Catalog.Application.DTOs.Category;
 using Catalog.Application.Repositories.Commands;
 using Catalog.Contracts.DTOs.Category;
@@ -9,11 +9,14 @@ using MediatR;
 
 namespace Catalog.Application.UseCases.Categories
 {
+    public record RegisterCategoryRequest(RegisterCategoryCommand Contract)
+        : ICommand<CategoryDto?>, IContractRequest<RegisterCategoryCommand>;
+
     /// <summary>
     /// Creates the category through the domain factory (which enforces name invariants)
     /// and returns the created category data transfer object.
     /// </summary>
-    public class RegisterCategoryCommandHandler : IRequestHandler<RegisterCategoryCommandMediatR, CategoryDto?>
+    public class RegisterCategoryCommandHandler : IRequestHandler<RegisterCategoryRequest, CategoryDto?>
     {
         private readonly ICategoryRepository _categoryRepository;
         private readonly ICurrentUserService _currentUserContext;
@@ -24,7 +27,7 @@ namespace Catalog.Application.UseCases.Categories
             _currentUserContext = currentUserContext;
         }
 
-        public async Task<CategoryDto?> Handle(RegisterCategoryCommandMediatR request, CancellationToken cancellationToken)
+        public async Task<CategoryDto?> Handle(RegisterCategoryRequest request, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(request.Contract.Name))
                 throw new ArgumentException("Name is empty, name cannot be empty.", nameof(request.Contract.Name));
