@@ -38,7 +38,7 @@ namespace Catalog.Infrastructure.Configurations
 
             builder
                 .Property(p => p.ImagePath)
-                .IsRequired(false);
+                .IsRequired(true);
 
             builder
                 .Property(p => p.CategoryId)
