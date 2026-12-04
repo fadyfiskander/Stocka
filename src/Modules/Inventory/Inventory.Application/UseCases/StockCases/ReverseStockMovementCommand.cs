@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.StockCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.StockMovement;
 using Inventory.Contracts.UseCases.StockCases;
@@ -16,7 +16,10 @@ namespace Inventory.Application.UseCases.StockCases;
 /// rebalances the current warehouse stock in the corrected direction, and — for PurchaseIn
 /// reversals — frees the units back into the batch's unallocated quantity.
 /// </summary>
-public class ReverseStockMovementCommandHandler : IRequestHandler<ReverseStockMovementCommandMediatR, StockMovementDto>
+public record ReverseStockMovementRequest(ReverseStockMovementCommand Contract)
+    : ICommand<StockMovementDto>, IContractRequest<ReverseStockMovementCommand>;
+
+public class ReverseStockMovementCommandHandler : IRequestHandler<ReverseStockMovementRequest, StockMovementDto>
 {
     private readonly IStockMovementRepository _stockMovementRepository;
     private readonly IBatchRepository _batchRepository;
@@ -35,7 +38,7 @@ public class ReverseStockMovementCommandHandler : IRequestHandler<ReverseStockMo
         _currentUser = currentUser;
     }
 
-    public async Task<StockMovementDto> Handle(ReverseStockMovementCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<StockMovementDto> Handle(ReverseStockMovementRequest request, CancellationToken cancellationToken)
     {
         var organizationId = _currentUser.OrganizationId;
 

@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.WarehouseCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Application.Repositories.Queries;
 using Inventory.Contracts.DTOs.Warehouse;
@@ -15,7 +15,10 @@ namespace Inventory.Application.UseCases.WarehouseCases;
 /// indistinguishable from not-found), name uniqueness within the Organization, and that at least one
 /// field was provided, then returns the updated warehouse data transfer object.
 /// </summary>
-public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseCommandMediatR, WarehouseDto>
+public record UpdateWarehouseRequest(UpdateWarehouseCommand Contract)
+    : ICommand<WarehouseDto>, IContractRequest<UpdateWarehouseCommand>;
+
+public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseRequest, WarehouseDto>
 {
     private readonly IWarehouseRepository _warehouseRepository;
     private readonly IWarehouseQueryRepository _warehouseQueryRepository;
@@ -31,7 +34,7 @@ public class UpdateWarehouseCommandHandler : IRequestHandler<UpdateWarehouseComm
         _currentUser = currentUser;
     }
 
-    public async Task<WarehouseDto> Handle(UpdateWarehouseCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<WarehouseDto> Handle(UpdateWarehouseRequest request, CancellationToken cancellationToken)
     {
         // Tenant filter applies on the tracked entity as well; cross-Organization IDs come back as not-found.
         var warehouse = await _warehouseRepository.GetByIdAsync(WarehouseId.From(request.Contract.WarehouseId))

@@ -1,4 +1,5 @@
-﻿using Inventory.Contracts.DTOs.StockMovement;
+using Inventory.Contracts.DTOs.StockMovement;
+using Inventory.Contracts.Services;
 using Inventory.Contracts.UseCases.StockCases;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -8,18 +9,18 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
 {
     /// <summary>
     /// Stock-changing operations and movement inspection. All state changes are POST with
-    /// antiforgery; controllers stay thin — ALL rules live in the Application handlers.
+    /// antiforgery; controllers stay thin � ALL rules live in the Application handlers.
     /// </summary>
     [Area("Inventory")]
     [Route("[area]/[controller]")]
     [Authorize(Roles = "Owner")]
     public class StockController : Controller
     {
-        private readonly IStockCases _stockCases;
+        private readonly IInventoryServices _inventory;
 
-        public StockController(IStockCases stockCases)
+        public StockController(IInventoryServices inventory)
         {
-            _stockCases = stockCases;
+            _inventory = inventory;
         }
 
         // GET: /Inventory/Stock/Movements?warehouseId=&batchId=&productId=&from=&to=&page=
@@ -28,7 +29,7 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
             Guid? warehouseId, Guid? batchId, Guid? productId, DateTime? from, DateTime? to, int?[]? types,
             int page = 1, int pageSize = 20)
         {
-            ViewBag.Title = (Loc.IsEn ? "Stock movements" : "حركات المخزون");
+            ViewBag.Title = (Loc.IsEn ? "Stock movements" : "????? ???????");
             ViewBag.WarehouseId = warehouseId;
             ViewBag.BatchId = batchId;
             ViewBag.ProductId = productId;
@@ -39,7 +40,7 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
             // Selective, documented movement-type picker: empty => all types.
             var movementTypes = (types ?? Array.Empty<int?>()).Where(t => t.HasValue).Select(t => t!.Value).ToList();
 
-            var result = await _stockCases.ListMovementsAsync(new ListMovementsQuery
+            var result = await _inventory.ListMovementsAsync(new ListMovementsQuery
             {
                 WarehouseId = warehouseId,
                 BatchId = batchId,
@@ -61,8 +62,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             try
             {
-                var result = await _stockCases.AllocateStockAsync(command);
-                TempData["Success"] = (Loc.IsEn ? $"Allocated. Batch now holds {result.QuantityInWarehouse} units in this warehouse ({result.BatchRemainingQuantity} units remain unallocated)." : $"تم التخصيص. تحتوي الدفعة الآن على {result.QuantityInWarehouse} وحدة في هذا المستودع ({result.BatchRemainingQuantity} وحدة متبقية غير مخصَّصة).");
+                var result = await _inventory.AllocateStockAsync(command);
+                TempData["Success"] = (Loc.IsEn ? $"Allocated. Batch now holds {result.QuantityInWarehouse} units in this warehouse ({result.BatchRemainingQuantity} units remain unallocated)." : $"?? ???????. ????? ?????? ???? ??? {result.QuantityInWarehouse} ???? ?? ??? ???????? ({result.BatchRemainingQuantity} ???? ?????? ??? ???????).");
             }
             catch (KeyNotFoundException ex)
             {
@@ -87,8 +88,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             try
             {
-                var movement = await _stockCases.RecordSaleOutAsync(command);
-                TempData["Success"] = (Loc.IsEn ? $"Sale recorded ({movement.Quantity} units out)." : $"تم تسجيل البيع ({movement.Quantity} وحدة خارجة).");
+                var movement = await _inventory.RecordSaleOutAsync(command);
+                TempData["Success"] = (Loc.IsEn ? $"Sale recorded ({movement.Quantity} units out)." : $"?? ????? ????? ({movement.Quantity} ???? ?????).");
             }
             catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or ArgumentException)
             {
@@ -105,8 +106,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             try
             {
-                var result = await _stockCases.TransferStockAsync(command);
-                TempData["Success"] = (Loc.IsEn ? $"Transfer {result.TransferReferenceId} completed: {result.QuantityInDestination} units now in destination, {result.QuantityInSource} remain in source." : $"اكتمل التحويل {result.TransferReferenceId}: {result.QuantityInDestination} وحدة الآن في الوجهة، {result.QuantityInSource} وحدة متبقية في المصدر.");
+                var result = await _inventory.TransferStockAsync(command);
+                TempData["Success"] = (Loc.IsEn ? $"Transfer {result.TransferReferenceId} completed: {result.QuantityInDestination} units now in destination, {result.QuantityInSource} remain in source." : $"????? ??????? {result.TransferReferenceId}: {result.QuantityInDestination} ???? ???? ?? ??????? {result.QuantityInSource} ???? ?????? ?? ??????.");
             }
             catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or ArgumentException)
             {
@@ -123,10 +124,10 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             try
             {
-                var result = await _stockCases.AdjustStockAsync(command);
+                var result = await _inventory.AdjustStockAsync(command);
                 TempData["Success"] = result.QuantityChange == 0
-                    ? (Loc.IsEn ? "Physical count matches recorded quantity — no adjustment recorded." : "الجرد الفعلي يطابق الكمية المسجّلة — لم تُسجَّل أي تسوية.")
-                    : (Loc.IsEn ? $"Adjustment recorded ({(result.QuantityChange > 0 ? "+" : string.Empty) + result.QuantityChange})." : $"تم تسجيل التسوية ({(result.QuantityChange > 0 ? "+" : string.Empty) + result.QuantityChange}).");
+                    ? (Loc.IsEn ? "Physical count matches recorded quantity � no adjustment recorded." : "????? ?????? ????? ?????? ???????? � ?? ??????? ?? ?????.")
+                    : (Loc.IsEn ? $"Adjustment recorded ({(result.QuantityChange > 0 ? "+" : string.Empty) + result.QuantityChange})." : $"?? ????? ??????? ({(result.QuantityChange > 0 ? "+" : string.Empty) + result.QuantityChange}).");
             }
             catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or ArgumentException)
             {
@@ -143,8 +144,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             try
             {
-                var movement = await _stockCases.WriteOffDamagedStockAsync(command);
-                TempData["Success"] = (Loc.IsEn ? $"Damage write-off recorded ({movement.Quantity} units out). History preserved." : $"تم تسجيل شطب التلف ({movement.Quantity} وحدة خارجة). حُفظ السجل.");
+                var movement = await _inventory.WriteOffDamagedStockAsync(command);
+                TempData["Success"] = (Loc.IsEn ? $"Damage write-off recorded ({movement.Quantity} units out). History preserved." : $"?? ????? ??? ????? ({movement.Quantity} ???? ?????). ???? ?????.");
             }
             catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or ArgumentException)
             {
@@ -161,8 +162,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             try
             {
-                var movement = await _stockCases.RecordCustomerReturnAsync(command);
-                TempData["Success"] = (Loc.IsEn ? $"Customer return recorded ({movement.Quantity} units in)." : $"تم تسجيل إرجاع العميل ({movement.Quantity} وحدة داخلة).");
+                var movement = await _inventory.RecordCustomerReturnAsync(command);
+                TempData["Success"] = (Loc.IsEn ? $"Customer return recorded ({movement.Quantity} units in)." : $"?? ????? ????? ?????? ({movement.Quantity} ???? ?????).");
             }
             catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or ArgumentException)
             {
@@ -179,8 +180,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             try
             {
-                var reversal = await _stockCases.ReverseStockMovementAsync(new ReverseStockMovementCommand { MovementId = id, Reason = reason });
-                TempData["Success"] = (Loc.IsEn ? $"Correction movement {reversal.Id} appended (original movement {id} not modified)." : $"أُضيفت حركة التصحيح {reversal.Id} (لم تُعدَّل الحركة الأصلية {id}).");
+                var reversal = await _inventory.ReverseStockMovementAsync(new ReverseStockMovementCommand { MovementId = id, Reason = reason });
+                TempData["Success"] = (Loc.IsEn ? $"Correction movement {reversal.Id} appended (original movement {id} not modified)." : $"?????? ???? ??????? {reversal.Id} (?? ??????? ?????? ??????? {id}).");
             }
             catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException or ArgumentException)
             {

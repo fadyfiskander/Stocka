@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.WarehouseCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.Warehouse;
 using Inventory.Contracts.UseCases.WarehouseCases;
@@ -12,7 +12,10 @@ namespace Inventory.Application.UseCases.WarehouseCases;
 /// <summary>
 /// Handles the command to deactivate a warehouse and returns the updated warehouse data.
 /// </summary>
-public class DeactivateWarehouseCommandHandler : IRequestHandler<DeactivateWarehouseCommandMediatR, WarehouseDto>
+public record DeactivateWarehouseRequest(DeactivateWarehouseCommand Contract)
+    : ICommand<WarehouseDto>, IContractRequest<DeactivateWarehouseCommand>;
+
+public class DeactivateWarehouseCommandHandler : IRequestHandler<DeactivateWarehouseRequest, WarehouseDto>
 {
     private readonly IWarehouseRepository _warehouseRepository;
     private readonly ICurrentUserService _currentUser;
@@ -23,7 +26,7 @@ public class DeactivateWarehouseCommandHandler : IRequestHandler<DeactivateWareh
         _currentUser = currentUser;
     }
 
-    public async Task<WarehouseDto> Handle(DeactivateWarehouseCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<WarehouseDto> Handle(DeactivateWarehouseRequest request, CancellationToken cancellationToken)
     {
         var warehouse = await _warehouseRepository.GetByIdAsync(WarehouseId.From(request.Contract.WarehouseId))
             ?? throw new KeyNotFoundException($"Warehouse '{request.Contract.WarehouseId}' was not found.");

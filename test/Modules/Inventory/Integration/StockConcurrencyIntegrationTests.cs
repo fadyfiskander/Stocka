@@ -1,4 +1,4 @@
-﻿using Inventory.Contracts.UseCases.StockCases;
+using Inventory.Contracts.UseCases.StockCases;
 using Inventory.Domain.Batches;
 using Inventory.Domain.Warehouses;
 using Microsoft.EntityFrameworkCore;
@@ -24,11 +24,11 @@ public class StockConcurrencyIntegrationTests
         Guid warehouse, batchId, destination;
         using (var setup = _fixture.NewScope(organizationId))
         {
-            var (b, w) = await TestOps.CreateStockAsync(setup.WarehouseCases, setup.BatchCases, setup.StockCases, $"ccy-{Guid.NewGuid():N}", 20, 10);
+            var (b, w) = await TestOps.CreateStockAsync(setup.Inventory, $"ccy-{Guid.NewGuid():N}", 20, 10);
             warehouse = w.Id;
             batchId = b.Id;
 
-            var destinationWarehouse = await setup.WarehouseCases.RegisterWarehouseAsync(new Inventory.Contracts.UseCases.WarehouseCases.RegisterWarehouseCommand
+            var destinationWarehouse = await setup.Inventory.RegisterWarehouseAsync(new Inventory.Contracts.UseCases.WarehouseCases.RegisterWarehouseCommand
             {
                 Name = "CCY-DEST " + Guid.NewGuid().ToString("N"),
                 Location = "Elsewhere",
@@ -53,7 +53,7 @@ public class StockConcurrencyIntegrationTests
 
         // The stale scope now issues a transfer that would deduct 5 from 9 (allowed) - but its copy
         // was loaded before the other writer's commit: the rowversion check must reject the write.
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => writer.StockCases.TransferStockAsync(new TransferStockCommand
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => writer.Inventory.TransferStockAsync(new TransferStockCommand
         {
             BatchId = batchId,
             SourceWarehouseId = warehouse,
@@ -64,8 +64,8 @@ public class StockConcurrencyIntegrationTests
         Assert.Contains("modified by another operation", ex.Message, StringComparison.OrdinalIgnoreCase);
 
         // The concurrent writer's committed value stands; nothing was lost.
-        var quantityNow = await writer.StockCases.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batchId, warehouse));
+        var quantityNow = await writer.Inventory.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batchId, warehouse));
         Assert.Equal(9, quantityNow);
-        Assert.Equal(0, await writer.StockCases.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batchId, destination)));
+        Assert.Equal(0, await writer.Inventory.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batchId, destination)));
     }
 }

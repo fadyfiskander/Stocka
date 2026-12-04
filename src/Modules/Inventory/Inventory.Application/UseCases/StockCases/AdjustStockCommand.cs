@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.StockCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.Stock;
 using Inventory.Contracts.UseCases.StockCases;
@@ -17,7 +17,10 @@ namespace Inventory.Application.UseCases.StockCases;
 /// adjustment movement in the derived direction; recounting the same value is a verified no-op
 /// that creates no movement.
 /// </summary>
-public class AdjustStockCommandHandler : IRequestHandler<AdjustStockCommandMediatR, AdjustmentResultDto>
+public record AdjustStockRequest(AdjustStockCommand Contract)
+    : ICommand<AdjustmentResultDto>, IContractRequest<AdjustStockCommand>;
+
+public class AdjustStockCommandHandler : IRequestHandler<AdjustStockRequest, AdjustmentResultDto>
 {
     private readonly IBatchRepository _batchRepository;
     private readonly IWarehouseBatchRepository _warehouseBatchRepository;
@@ -36,7 +39,7 @@ public class AdjustStockCommandHandler : IRequestHandler<AdjustStockCommandMedia
         _currentUser = currentUser;
     }
 
-    public async Task<AdjustmentResultDto> Handle(AdjustStockCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<AdjustmentResultDto> Handle(AdjustStockRequest request, CancellationToken cancellationToken)
     {
         var organizationId = _currentUser.OrganizationId;
         if (organizationId is null)

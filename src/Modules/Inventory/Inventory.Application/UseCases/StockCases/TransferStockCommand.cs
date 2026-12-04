@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.StockCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.Stock;
 using Inventory.Contracts.UseCases.StockCases;
@@ -17,7 +17,10 @@ namespace Inventory.Application.UseCases.StockCases;
 /// the destination placement, and records the TransferOut/TransferIn pair under one shared
 /// transfer reference — all persisted by one SaveChanges via UnitOfWorkBehavior.
 /// </summary>
-public class TransferStockCommandHandler : IRequestHandler<TransferStockCommandMediatR, TransferStockResultDto>
+public record TransferStockRequest(TransferStockCommand Contract)
+    : ICommand<TransferStockResultDto>, IContractRequest<TransferStockCommand>;
+
+public class TransferStockCommandHandler : IRequestHandler<TransferStockRequest, TransferStockResultDto>
 {
     private readonly IBatchRepository _batchRepository;
     private readonly IWarehouseRepository _warehouseRepository;
@@ -39,7 +42,7 @@ public class TransferStockCommandHandler : IRequestHandler<TransferStockCommandM
         _currentUser = currentUser;
     }
 
-    public async Task<TransferStockResultDto> Handle(TransferStockCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<TransferStockResultDto> Handle(TransferStockRequest request, CancellationToken cancellationToken)
     {
         if (request.Contract.SourceWarehouseId == request.Contract.DestinationWarehouseId)
             throw new InvalidOperationException(StockOperationMessages.SourceDestinationSame);

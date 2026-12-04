@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.StockCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.Stock;
 using Inventory.Contracts.UseCases.StockCases;
@@ -16,7 +16,10 @@ namespace Inventory.Application.UseCases.StockCases;
 /// creates or increases the WarehouseBatch placement, deducts the batch's RemainingQuantity, and
 /// records the PurchaseIn movement — all persisted by one SaveChanges via UnitOfWorkBehavior.
 /// </summary>
-public class AllocateStockCommandHandler : IRequestHandler<AllocateStockCommandMediatR, AllocateStockResultDto>
+public record AllocateStockRequest(AllocateStockCommand Contract)
+    : ICommand<AllocateStockResultDto>, IContractRequest<AllocateStockCommand>;
+
+public class AllocateStockCommandHandler : IRequestHandler<AllocateStockRequest, AllocateStockResultDto>
 {
     private readonly IBatchRepository _batchRepository;
     private readonly IWarehouseRepository _warehouseRepository;
@@ -38,7 +41,7 @@ public class AllocateStockCommandHandler : IRequestHandler<AllocateStockCommandM
         _currentUser = currentUser;
     }
 
-    public async Task<AllocateStockResultDto> Handle(AllocateStockCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<AllocateStockResultDto> Handle(AllocateStockRequest request, CancellationToken cancellationToken)
     {
         var organizationId = _currentUser.OrganizationId;
 

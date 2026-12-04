@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.WarehouseCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.Warehouse;
 using Inventory.Contracts.UseCases.WarehouseCases;
@@ -12,7 +12,10 @@ namespace Inventory.Application.UseCases.WarehouseCases;
 /// <summary>
 /// Handles the activation of a warehouse and returns the updated warehouse data transfer object.
 /// </summary>
-public class ActivateWarehouseCommandHandler : IRequestHandler<ActivateWarehouseCommandMediatR, WarehouseDto>
+public record ActivateWarehouseRequest(ActivateWarehouseCommand Contract)
+    : ICommand<WarehouseDto>, IContractRequest<ActivateWarehouseCommand>;
+
+public class ActivateWarehouseCommandHandler : IRequestHandler<ActivateWarehouseRequest, WarehouseDto>
 {
     private readonly IWarehouseRepository _warehouseRepository;
     private readonly ICurrentUserService _currentUser;
@@ -23,7 +26,7 @@ public class ActivateWarehouseCommandHandler : IRequestHandler<ActivateWarehouse
         _currentUser = currentUser;
     }
 
-    public async Task<WarehouseDto> Handle(ActivateWarehouseCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<WarehouseDto> Handle(ActivateWarehouseRequest request, CancellationToken cancellationToken)
     {
         var warehouse = await _warehouseRepository.GetByIdAsync(WarehouseId.From(request.Contract.WarehouseId))
             ?? throw new KeyNotFoundException($"Warehouse '{request.Contract.WarehouseId}' was not found.");

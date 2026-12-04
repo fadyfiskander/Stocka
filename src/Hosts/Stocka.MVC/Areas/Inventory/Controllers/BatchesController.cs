@@ -1,4 +1,5 @@
-﻿using Inventory.Contracts.DTOs.Batch;
+using Inventory.Contracts.DTOs.Batch;
+using Inventory.Contracts.Services;
 using Inventory.Contracts.UseCases.BatchCases;
 using Inventory.Contracts.UseCases.WarehouseCases;
 using Microsoft.AspNetCore.Authorization;
@@ -12,13 +13,11 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
     [Authorize(Roles = "Owner")]
     public class BatchesController : Controller
     {
-        private readonly IBatchCases _batchCases;
-        private readonly IWarehouseCases _warehouseCases;
+        private readonly IInventoryServices _inventory;
 
-        public BatchesController(IBatchCases batchCases, IWarehouseCases warehouseCases)
+        public BatchesController(IInventoryServices inventory)
         {
-            _batchCases = batchCases;
-            _warehouseCases = warehouseCases;
+            _inventory = inventory;
         }
 
         // GET: /Inventory/Batches?productId=&purchaseItemId=&warehouseId=
@@ -26,7 +25,7 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("Index")]
         public async Task<IActionResult> Index(Guid? productId, Guid? purchaseItemId, Guid? warehouseId, int page = 1, int pageSize = 20)
         {
-            ViewBag.Title = (Loc.IsEn ? "Batches" : "الدفعات");
+            ViewBag.Title = (Loc.IsEn ? "Batches" : "???????");
             ViewBag.ProductId = productId;
             ViewBag.PurchaseItemId = purchaseItemId;
             ViewBag.WarehouseId = warehouseId;
@@ -39,7 +38,7 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
                 Page = page,
                 PageSize = pageSize
             };
-            var batches = await _batchCases.ListBatchesAsync(query);
+            var batches = await _inventory.ListBatchesAsync(query);
             return View(batches);
         }
 
@@ -47,7 +46,7 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("Create")]
         public IActionResult Create()
         {
-            ViewBag.Title = (Loc.IsEn ? "Register batch" : "تسجيل دفعة");
+            ViewBag.Title = (Loc.IsEn ? "Register batch" : "????? ????");
             return View(new RegisterBatchCommand());
         }
 
@@ -61,8 +60,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
 
             try
             {
-                var result = await _batchCases.RegisterBatchAsync(command);
-                TempData["Success"] = (Loc.IsEn ? "Batch registered. Allocate it to a warehouse to make stock available." : "تم تسجيل الدفعة. خصّصها لمستودع لإتاحة المخزون.");
+                var result = await _inventory.RegisterBatchAsync(command);
+                TempData["Success"] = (Loc.IsEn ? "Batch registered. Allocate it to a warehouse to make stock available." : "?? ????? ??????. ?????? ??????? ?????? ???????.");
                 return RedirectToAction(nameof(Details), new { id = result.Id });
             }
             catch (ArgumentException ex)
@@ -78,16 +77,16 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             if (id == Guid.Empty)
             {
-                TempData["Error"] = (Loc.IsEn ? "Batch ID is required." : "معرّف الدفعة مطلوب.");
+                TempData["Error"] = (Loc.IsEn ? "Batch ID is required." : "????? ?????? ?????.");
                 return RedirectToAction(nameof(Index));
             }
 
             try
             {
-                ViewBag.Title = (Loc.IsEn ? "Batch details" : "تفاصيل الدفعة");
-                var batch = await _batchCases.RetrieveBatchAsync(new RetrieveBatchQuery(id));
-                var movements = await _batchCases.RetrieveBatchMovementHistoryAsync(new RetrieveBatchMovementHistoryQuery(id));
-                var activeWarehouses = await _warehouseCases.ListWarehousesAsync(new ListWarehousesQuery { IsActive = true, Page = 1, PageSize = 100 });
+                ViewBag.Title = (Loc.IsEn ? "Batch details" : "?????? ??????");
+                var batch = await _inventory.RetrieveBatchAsync(new RetrieveBatchQuery(id));
+                var movements = await _inventory.RetrieveBatchMovementHistoryAsync(new RetrieveBatchMovementHistoryQuery(id));
+                var activeWarehouses = await _inventory.ListWarehousesAsync(new ListWarehousesQuery { IsActive = true, Page = 1, PageSize = 100 });
                 ViewBag.Movements = movements;
                 ViewBag.ActiveWarehouses = activeWarehouses;
                 return View(batch);
@@ -108,8 +107,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("Unallocated")]
         public async Task<IActionResult> Unallocated(int page = 1, int pageSize = 20)
         {
-            ViewBag.Title = (Loc.IsEn ? "Batches" : "الدفعات");
-            var batches = await _batchCases.ListUnallocatedBatchesAsync(new ListUnallocatedBatchesQuery(page, pageSize));
+            ViewBag.Title = (Loc.IsEn ? "Batches" : "???????");
+            var batches = await _inventory.ListUnallocatedBatchesAsync(new ListUnallocatedBatchesQuery(page, pageSize));
             return View("Index", batches);
         }
     }
