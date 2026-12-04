@@ -1,48 +1,30 @@
 using BuildingBlocks.Application.Common.Models;
-using Inventory.Application.Bindings.WarehouseCases;
-using Inventory.Application.Repositories.Queries;
+using Inventory.Application.UseCases.WarehouseCases;
 using Inventory.Contracts.DTOs.Warehouse;
 using Inventory.Contracts.UseCases.WarehouseCases;
 using Inventory.Domain.Warehouses;
-using MediatR;
 
-namespace Inventory.Application.Adapters.WarehouseCases;
+namespace Inventory.Application.Services;
 
-/// <summary>
-/// Implements the IWarehouseCases module boundary contract. Commands are dispatched through the
-/// application's MediatR pipeline (validation behavior, unit-of-work behavior, handler); queries
-/// hit the read-side repository directly, scoped to the current Organization.
-/// Registered in DI as the implementation of the module boundary contract.
-/// </summary>
-public class WarehouseCases : IWarehouseCases
+public partial class InventoryServices
 {
-    private readonly IMediator _mediator;
-    private readonly IWarehouseQueryRepository _warehouseQueryRepository;
-
-    public WarehouseCases(IMediator mediator, IWarehouseQueryRepository warehouseQueryRepository)
-    {
-        _mediator = mediator;
-        _warehouseQueryRepository = warehouseQueryRepository;
-    }
-
-    private static int Page(int page) => Math.Max(1, page);
-    private static int Size(int pageSize) => Math.Clamp(pageSize, 1, 100);
-
-    // ---- Commands (through the MediatR pipeline) ----
+    #region Warehouse commands (through the MediatR pipeline)
 
     public Task<WarehouseDto> ActivateWarehouseAsync(ActivateWarehouseCommand command, CancellationToken cancellationToken = default)
-        => _mediator.Send(new ActivateWarehouseCommandMediatR(command), cancellationToken);
+        => _mediator.Send(new ActivateWarehouseRequest(command), cancellationToken);
 
     public Task<WarehouseDto> DeactivateWarehouseAsync(DeactivateWarehouseCommand command, CancellationToken cancellationToken = default)
-        => _mediator.Send(new DeactivateWarehouseCommandMediatR(command), cancellationToken);
+        => _mediator.Send(new DeactivateWarehouseRequest(command), cancellationToken);
 
     public Task<WarehouseDto> RegisterWarehouseAsync(RegisterWarehouseCommand command, CancellationToken cancellationToken = default)
-        => _mediator.Send(new RegisterWarehouseCommandMediatR(command), cancellationToken);
+        => _mediator.Send(new RegisterWarehouseRequest(command), cancellationToken);
 
     public Task<WarehouseDto> UpdateWarehouseAsync(UpdateWarehouseCommand command, CancellationToken cancellationToken = default)
-        => _mediator.Send(new UpdateWarehouseCommandMediatR(command), cancellationToken);
+        => _mediator.Send(new UpdateWarehouseRequest(command), cancellationToken);
 
-    // ---- Queries (direct repository access) ----
+    #endregion
+
+    #region Warehouse queries (direct repository access)
 
     public async Task<WarehouseDto> RetrieveWarehouseAsync(RetrieveWarehouseQuery query, CancellationToken cancellationToken = default)
     {
@@ -70,4 +52,6 @@ public class WarehouseCases : IWarehouseCases
             ? await _warehouseQueryRepository.GetPagedAsync(query.IsActive.Value, page, pageSize, cancellationToken)
             : await _warehouseQueryRepository.GetPagedAsync(page, pageSize, cancellationToken);
     }
+
+    #endregion
 }

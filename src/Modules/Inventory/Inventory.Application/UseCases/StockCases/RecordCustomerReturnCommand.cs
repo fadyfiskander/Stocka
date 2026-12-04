@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.StockCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.StockMovement;
 using Inventory.Contracts.UseCases.StockCases;
@@ -16,7 +16,10 @@ namespace Inventory.Application.UseCases.StockCases;
 /// same batch/warehouse placement, and records the OrderReturn movement with the Return
 /// reference — allocation bookkeeping (RemainingQuantity) is deliberately left unchanged.
 /// </summary>
-public class RecordCustomerReturnCommandHandler : IRequestHandler<RecordCustomerReturnCommandMediatR, StockMovementDto>
+public record RecordCustomerReturnRequest(RecordCustomerReturnCommand Contract)
+    : ICommand<StockMovementDto>, IContractRequest<RecordCustomerReturnCommand>;
+
+public class RecordCustomerReturnCommandHandler : IRequestHandler<RecordCustomerReturnRequest, StockMovementDto>
 {
     private readonly IBatchRepository _batchRepository;
     private readonly IWarehouseBatchRepository _warehouseBatchRepository;
@@ -35,7 +38,7 @@ public class RecordCustomerReturnCommandHandler : IRequestHandler<RecordCustomer
         _currentUser = currentUser;
     }
 
-    public async Task<StockMovementDto> Handle(RecordCustomerReturnCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<StockMovementDto> Handle(RecordCustomerReturnRequest request, CancellationToken cancellationToken)
     {
         var organizationId = _currentUser.OrganizationId;
 

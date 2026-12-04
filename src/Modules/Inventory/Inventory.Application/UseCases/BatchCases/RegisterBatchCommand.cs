@@ -1,6 +1,6 @@
 ﻿using BuildingBlocks.Application.Abstractions;
 using Catalog.Contracts.Services;
-using Inventory.Application.Bindings.BatchCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.Batch;
 using Inventory.Contracts.UseCases.BatchCases;
@@ -14,7 +14,10 @@ namespace Inventory.Application.UseCases.BatchCases;
 /// Handles the registration: creates the batch entity through its constructor (which stamps the
 /// current Organization) and returns the batch data transfer object. No stock placement happens here.
 /// </summary>
-public class RegisterBatchCommandHandler : IRequestHandler<RegisterBatchCommandMediatR, BatchDto>
+public record RegisterBatchRequest(RegisterBatchCommand Contract)
+    : ICommand<BatchDto>, IContractRequest<RegisterBatchCommand>;
+
+public class RegisterBatchCommandHandler : IRequestHandler<RegisterBatchRequest, BatchDto>
 {
     private readonly IBatchRepository _batchRepository;
     private readonly ICurrentUserService _currentUser;
@@ -30,7 +33,7 @@ public class RegisterBatchCommandHandler : IRequestHandler<RegisterBatchCommandM
         _catalogServices = catalogServices;
     }
 
-    public async Task<BatchDto> Handle(RegisterBatchCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<BatchDto> Handle(RegisterBatchRequest request, CancellationToken cancellationToken)
     {
         var organizationId = _currentUser.OrganizationId;
         if (organizationId is null)

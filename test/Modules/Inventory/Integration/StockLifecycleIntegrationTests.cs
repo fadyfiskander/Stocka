@@ -1,4 +1,4 @@
-﻿using Inventory.Contracts.UseCases.BatchCases;
+using Inventory.Contracts.UseCases.BatchCases;
 using Inventory.Contracts.UseCases.StockCases;
 using Inventory.Contracts.UseCases.WarehouseCases;
 using Inventory.Domain.StockMovements;
@@ -24,10 +24,10 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"alloc-{Guid.NewGuid():N}", 100, 0);
-        Assert.Equal(100, await scope.StockCases.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"alloc-{Guid.NewGuid():N}", 100, 0);
+        Assert.Equal(100, await scope.Inventory.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
 
-        var result = await scope.StockCases.AllocateStockAsync(new AllocateStockCommand
+        var result = await scope.Inventory.AllocateStockAsync(new AllocateStockCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -36,10 +36,10 @@ public class StockLifecycleIntegrationTests
 
         Assert.Equal(70, result.BatchRemainingQuantity);
         Assert.Equal(30, result.QuantityInWarehouse);
-        Assert.Equal(30, await scope.StockCases.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, warehouse.Id)));
-        Assert.Equal(70, await scope.StockCases.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
+        Assert.Equal(30, await scope.Inventory.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, warehouse.Id)));
+        Assert.Equal(70, await scope.Inventory.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
 
-        var history = await TestOps.BatchHistoryAsync(scope.BatchCases, batch);
+        var history = await TestOps.BatchHistoryAsync(scope.Inventory, batch);
         var purchaseIn = history.Single(m => m.MovementType == (int)StockMovementType.PurchaseIn);
         Assert.Equal((int)StockReferenceType.Purchase, purchaseIn.ReferenceType);
         Assert.Equal(batch.PurchaseItemId, purchaseIn.ReferenceId);
@@ -51,17 +51,17 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"over-alloc-{Guid.NewGuid():N}", 10, 0);
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"over-alloc-{Guid.NewGuid():N}", 10, 0);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => scope.StockCases.AllocateStockAsync(new AllocateStockCommand
+        await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Inventory.AllocateStockAsync(new AllocateStockCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
             Quantity = 11
         }));
 
-        Assert.Equal(10, await scope.StockCases.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
-        Assert.Equal(0, await scope.StockCases.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, warehouse.Id)));
+        Assert.Equal(10, await scope.Inventory.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
+        Assert.Equal(0, await scope.Inventory.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, warehouse.Id)));
     }
 
     [Fact]
@@ -70,9 +70,9 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"alloc-existing-{Guid.NewGuid():N}", 100, 30);
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"alloc-existing-{Guid.NewGuid():N}", 100, 30);
 
-        var result = await scope.StockCases.AllocateStockAsync(new AllocateStockCommand
+        var result = await scope.Inventory.AllocateStockAsync(new AllocateStockCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -81,7 +81,7 @@ public class StockLifecycleIntegrationTests
 
         Assert.Equal(40, result.QuantityInWarehouse);
         Assert.Equal(60, result.BatchRemainingQuantity);
-        Assert.Equal(40, await TestOps.WarehouseQuantityAsync(scope.StockCases, batch, warehouse));
+        Assert.Equal(40, await TestOps.WarehouseQuantityAsync(scope.Inventory, batch, warehouse));
     }
 
     [Fact]
@@ -90,16 +90,16 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, sourceWarehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"src-{Guid.NewGuid():N}", 50, 20);
+        var (batch, sourceWarehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"src-{Guid.NewGuid():N}", 50, 20);
 
-        var destination = await scope.WarehouseCases.RegisterWarehouseAsync(new RegisterWarehouseCommand
+        var destination = await scope.Inventory.RegisterWarehouseAsync(new RegisterWarehouseCommand
         {
             Name = "DEST " + Guid.NewGuid().ToString("N"),
             Location = "Elsewhere",
             Type = (int)WarehouseType.Storage
         });
 
-        var transfer = await scope.StockCases.TransferStockAsync(new TransferStockCommand
+        var transfer = await scope.Inventory.TransferStockAsync(new TransferStockCommand
         {
             BatchId = batch.Id,
             SourceWarehouseId = sourceWarehouse.Id,
@@ -111,10 +111,10 @@ public class StockLifecycleIntegrationTests
         Assert.Equal(5, transfer.QuantityInDestination);
         Assert.NotEqual(Guid.Empty, transfer.TransferReferenceId);
 
-        Assert.Equal(5, await scope.StockCases.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, destination.Id)));
-        Assert.Equal(15, await scope.StockCases.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, sourceWarehouse.Id)));
+        Assert.Equal(5, await scope.Inventory.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, destination.Id)));
+        Assert.Equal(15, await scope.Inventory.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, sourceWarehouse.Id)));
 
-        var history = await TestOps.BatchHistoryAsync(scope.BatchCases, batch);
+        var history = await TestOps.BatchHistoryAsync(scope.Inventory, batch);
         var outLeg = history.Single(m => m.MovementType == (int)StockMovementType.TransferOut);
         var inLeg = history.Single(m => m.MovementType == (int)StockMovementType.TransferIn);
 
@@ -130,15 +130,15 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, source) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"ins-{Guid.NewGuid():N}", 30, 10);
-        var destination = await scope.WarehouseCases.RegisterWarehouseAsync(new RegisterWarehouseCommand
+        var (batch, source) = await TestOps.CreateStockAsync(scope.Inventory, $"ins-{Guid.NewGuid():N}", 30, 10);
+        var destination = await scope.Inventory.RegisterWarehouseAsync(new RegisterWarehouseCommand
         {
             Name = "DEST " + Guid.NewGuid().ToString("N"),
             Location = "Elsewhere",
             Type = (int)WarehouseType.Storage
         });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => scope.StockCases.TransferStockAsync(new TransferStockCommand
+        await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Inventory.TransferStockAsync(new TransferStockCommand
         {
             BatchId = batch.Id,
             SourceWarehouseId = source.Id,
@@ -147,9 +147,9 @@ public class StockLifecycleIntegrationTests
         }));
 
         // Nothing partially committed: source unchanged, destination untouched, no new movements.
-        Assert.Equal(10, await TestOps.WarehouseQuantityAsync(scope.StockCases, batch, source));
-        Assert.Equal(0, await scope.StockCases.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, destination.Id)));
-        var history = await TestOps.BatchHistoryAsync(scope.BatchCases, batch);
+        Assert.Equal(10, await TestOps.WarehouseQuantityAsync(scope.Inventory, batch, source));
+        Assert.Equal(0, await scope.Inventory.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, destination.Id)));
+        var history = await TestOps.BatchHistoryAsync(scope.Inventory, batch);
         Assert.Single(history); // only the setup allocation's PurchaseIn - the failed transfer recorded nothing
     }
 
@@ -159,15 +159,15 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, source) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"txe-{Guid.NewGuid():N}", 50, 20);
-        var destination = await scope.WarehouseCases.RegisterWarehouseAsync(new RegisterWarehouseCommand
+        var (batch, source) = await TestOps.CreateStockAsync(scope.Inventory, $"txe-{Guid.NewGuid():N}", 50, 20);
+        var destination = await scope.Inventory.RegisterWarehouseAsync(new RegisterWarehouseCommand
         {
             Name = "DEST " + Guid.NewGuid().ToString("N"),
             Location = "Elsewhere",
             Type = (int)WarehouseType.Storage
         });
 
-        await scope.StockCases.TransferStockAsync(new TransferStockCommand
+        await scope.Inventory.TransferStockAsync(new TransferStockCommand
         {
             BatchId = batch.Id,
             SourceWarehouseId = source.Id,
@@ -175,7 +175,7 @@ public class StockLifecycleIntegrationTests
             Quantity = 5
         });
 
-        var secondTransfer = await scope.StockCases.TransferStockAsync(new TransferStockCommand
+        var secondTransfer = await scope.Inventory.TransferStockAsync(new TransferStockCommand
         {
             BatchId = batch.Id,
             SourceWarehouseId = source.Id,
@@ -185,7 +185,7 @@ public class StockLifecycleIntegrationTests
 
         Assert.Equal(11, secondTransfer.QuantityInSource);
         Assert.Equal(9, secondTransfer.QuantityInDestination);
-        Assert.Equal(9, await scope.StockCases.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, destination.Id)));
+        Assert.Equal(9, await scope.Inventory.GetBatchQuantityInWarehouseAsync(new GetBatchQuantityInWarehouseQuery(batch.Id, destination.Id)));
     }
 
     [Fact]
@@ -194,9 +194,9 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"sale-{Guid.NewGuid():N}", 40, 10);
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"sale-{Guid.NewGuid():N}", 40, 10);
 
-        var sale = await scope.StockCases.RecordSaleOutAsync(new RecordSaleOutCommand
+        var sale = await scope.Inventory.RecordSaleOutAsync(new RecordSaleOutCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -207,8 +207,8 @@ public class StockLifecycleIntegrationTests
         Assert.Equal((int)StockMovementType.SaleOut, sale.MovementType);
         Assert.Equal((int)StockReferenceType.Order, sale.ReferenceType);
 
-        Assert.Equal(6, await TestOps.WarehouseQuantityAsync(scope.StockCases, batch, warehouse));
-        Assert.Equal(30, await scope.StockCases.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
+        Assert.Equal(6, await TestOps.WarehouseQuantityAsync(scope.Inventory, batch, warehouse));
+        Assert.Equal(30, await scope.Inventory.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
     }
 
     [Fact]
@@ -217,17 +217,17 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"ret-{Guid.NewGuid():N}", 40, 10);
-        await scope.StockCases.RecordSaleOutAsync(new RecordSaleOutCommand
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"ret-{Guid.NewGuid():N}", 40, 10);
+        await scope.Inventory.RecordSaleOutAsync(new RecordSaleOutCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
             Quantity = 6
         });
 
-        var beforeUnallocated = await scope.StockCases.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId));
+        var beforeUnallocated = await scope.Inventory.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId));
 
-        var ret = await scope.StockCases.RecordCustomerReturnAsync(new RecordCustomerReturnCommand
+        var ret = await scope.Inventory.RecordCustomerReturnAsync(new RecordCustomerReturnCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -238,8 +238,8 @@ public class StockLifecycleIntegrationTests
         Assert.Equal((int)StockMovementType.OrderReturn, ret.MovementType);
         Assert.Equal((int)StockReferenceType.Return, ret.ReferenceType);
 
-        Assert.Equal(6, await TestOps.WarehouseQuantityAsync(scope.StockCases, batch, warehouse));
-        Assert.Equal(beforeUnallocated, await scope.StockCases.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
+        Assert.Equal(6, await TestOps.WarehouseQuantityAsync(scope.Inventory, batch, warehouse));
+        Assert.Equal(beforeUnallocated, await scope.Inventory.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
     }
 
     [Fact]
@@ -248,9 +248,9 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"adj-{Guid.NewGuid():N}", 20, 10);
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"adj-{Guid.NewGuid():N}", 20, 10);
 
-        var noChange = await scope.StockCases.AdjustStockAsync(new AdjustStockCommand
+        var noChange = await scope.Inventory.AdjustStockAsync(new AdjustStockCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -261,7 +261,7 @@ public class StockLifecycleIntegrationTests
         Assert.Null(noChange.MovementId);
         Assert.Equal(0, noChange.QuantityChange);
 
-        var increase = await scope.StockCases.AdjustStockAsync(new AdjustStockCommand
+        var increase = await scope.Inventory.AdjustStockAsync(new AdjustStockCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -271,7 +271,7 @@ public class StockLifecycleIntegrationTests
         Assert.Equal(2, increase.QuantityChange);
         Assert.NotNull(increase.MovementId);
 
-        var decrease = await scope.StockCases.AdjustStockAsync(new AdjustStockCommand
+        var decrease = await scope.Inventory.AdjustStockAsync(new AdjustStockCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -280,20 +280,20 @@ public class StockLifecycleIntegrationTests
         });
         Assert.Equal(-3, decrease.QuantityChange);
 
-        Assert.Equal(9, await TestOps.WarehouseQuantityAsync(scope.StockCases, batch, warehouse));
+        Assert.Equal(9, await TestOps.WarehouseQuantityAsync(scope.Inventory, batch, warehouse));
 
-        var history = await TestOps.BatchHistoryAsync(scope.BatchCases, batch);
+        var history = await TestOps.BatchHistoryAsync(scope.Inventory, batch);
         Assert.Equal(1, history.Count(m => m.MovementType == (int)StockMovementType.AdjustmentIn));
         Assert.Equal(1, history.Count(m => m.MovementType == (int)StockMovementType.AdjustmentOut));
         // Idempotency: still exactly one of each - recounting 10 again created nothing.
-        await scope.StockCases.AdjustStockAsync(new AdjustStockCommand
+        await scope.Inventory.AdjustStockAsync(new AdjustStockCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
             CountedQuantity = 9,
             Reason = "Recount same value"
         });
-        history = await TestOps.BatchHistoryAsync(scope.BatchCases, batch);
+        history = await TestOps.BatchHistoryAsync(scope.Inventory, batch);
         Assert.Equal(1, history.Count(m => m.MovementType == (int)StockMovementType.AdjustmentOut));
     }
 
@@ -303,11 +303,11 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"dmg-{Guid.NewGuid():N}", 20, 10);
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"dmg-{Guid.NewGuid():N}", 20, 10);
 
         await Assert.ThrowsAsync<FluentValidation.ValidationException>(() =>
         {
-            return scope.StockCases.WriteOffDamagedStockAsync(new WriteOffDamagedStockCommand
+            return scope.Inventory.WriteOffDamagedStockAsync(new WriteOffDamagedStockCommand
             {
                 BatchId = batch.Id,
                 WarehouseId = warehouse.Id,
@@ -315,7 +315,7 @@ public class StockLifecycleIntegrationTests
             });
         });
 
-        var damage = await scope.StockCases.WriteOffDamagedStockAsync(new WriteOffDamagedStockCommand
+        var damage = await scope.Inventory.WriteOffDamagedStockAsync(new WriteOffDamagedStockCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -327,7 +327,7 @@ public class StockLifecycleIntegrationTests
         Assert.Equal(2, damage.Quantity);
         Assert.NotEmpty(damage.Reason!);
 
-        Assert.Equal(8, await TestOps.WarehouseQuantityAsync(scope.StockCases, batch, warehouse));
+        Assert.Equal(8, await TestOps.WarehouseQuantityAsync(scope.Inventory, batch, warehouse));
     }
 
     [Fact]
@@ -336,8 +336,8 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"rev-{Guid.NewGuid():N}", 50, 10);
-        var sale = await scope.StockCases.RecordSaleOutAsync(new RecordSaleOutCommand
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"rev-{Guid.NewGuid():N}", 50, 10);
+        var sale = await scope.Inventory.RecordSaleOutAsync(new RecordSaleOutCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -345,7 +345,7 @@ public class StockLifecycleIntegrationTests
         });
 
         // Reverse the sale: units come back into current stock as AdjustmentIn.
-        var saleReversal = await scope.StockCases.ReverseStockMovementAsync(new ReverseStockMovementCommand
+        var saleReversal = await scope.Inventory.ReverseStockMovementAsync(new ReverseStockMovementCommand
         {
             MovementId = sale.Id,
             Reason = "Sale entered with wrong quantity"
@@ -355,23 +355,23 @@ public class StockLifecycleIntegrationTests
         Assert.Equal((int)StockReferenceType.ReversalOfMovement, saleReversal.ReferenceType);
         Assert.Equal(sale.Id, saleReversal.ReferenceId);
 
-        Assert.Equal(10, await TestOps.WarehouseQuantityAsync(scope.StockCases, batch, warehouse));
+        Assert.Equal(10, await TestOps.WarehouseQuantityAsync(scope.Inventory, batch, warehouse));
         var unallocatedAfterSaleReversal =
-            await scope.StockCases.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId));
+            await scope.Inventory.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId));
         Assert.Equal(40, unallocatedAfterSaleReversal);
 
         // Reverse the allocation (PurchaseIn): units return to unallocated stock.
-        var history = await TestOps.BatchHistoryAsync(scope.BatchCases, batch);
+        var history = await TestOps.BatchHistoryAsync(scope.Inventory, batch);
         var purchaseIn = history.Single(m => m.MovementType == (int)StockMovementType.PurchaseIn);
 
-        await scope.StockCases.ReverseStockMovementAsync(new ReverseStockMovementCommand
+        await scope.Inventory.ReverseStockMovementAsync(new ReverseStockMovementCommand
         {
             MovementId = purchaseIn.Id,
             Reason = "Allocation registered against wrong warehouse"
         });
 
-        Assert.Equal(0, await TestOps.WarehouseQuantityAsync(scope.StockCases, batch, warehouse));
-        Assert.Equal(50, await scope.StockCases.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
+        Assert.Equal(0, await TestOps.WarehouseQuantityAsync(scope.Inventory, batch, warehouse));
+        Assert.Equal(50, await scope.Inventory.GetProductUnallocatedUnitsAsync(new GetProductUnallocatedUnitsQuery(batch.ProductId)));
     }
 
     [Fact]
@@ -380,15 +380,15 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, source) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"towrev-{Guid.NewGuid():N}", 30, 10);
-        var destination = await scope.WarehouseCases.RegisterWarehouseAsync(new RegisterWarehouseCommand
+        var (batch, source) = await TestOps.CreateStockAsync(scope.Inventory, $"towrev-{Guid.NewGuid():N}", 30, 10);
+        var destination = await scope.Inventory.RegisterWarehouseAsync(new RegisterWarehouseCommand
         {
             Name = "DEST " + Guid.NewGuid().ToString("N"),
             Location = "Elsewhere",
             Type = (int)WarehouseType.Storage
         });
 
-        await scope.StockCases.TransferStockAsync(new TransferStockCommand
+        await scope.Inventory.TransferStockAsync(new TransferStockCommand
         {
             BatchId = batch.Id,
             SourceWarehouseId = source.Id,
@@ -396,11 +396,11 @@ public class StockLifecycleIntegrationTests
             Quantity = 3
         });
 
-        var history = await TestOps.BatchHistoryAsync(scope.BatchCases, batch);
+        var history = await TestOps.BatchHistoryAsync(scope.Inventory, batch);
         var transferOut = history.Single(m => m.MovementType == (int)StockMovementType.TransferOut);
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            scope.StockCases.ReverseStockMovementAsync(new ReverseStockMovementCommand
+            scope.Inventory.ReverseStockMovementAsync(new ReverseStockMovementCommand
             {
                 MovementId = transferOut.Id,
                 Reason = "Trying to undo a transfer leg"
@@ -415,8 +415,8 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"no-rev-{Guid.NewGuid():N}", 20, 5);
-        var sale = await scope.StockCases.RecordSaleOutAsync(new RecordSaleOutCommand
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"no-rev-{Guid.NewGuid():N}", 20, 5);
+        var sale = await scope.Inventory.RecordSaleOutAsync(new RecordSaleOutCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -424,7 +424,7 @@ public class StockLifecycleIntegrationTests
         });
 
         await Assert.ThrowsAsync<FluentValidation.ValidationException>(() =>
-            scope.StockCases.ReverseStockMovementAsync(new ReverseStockMovementCommand
+            scope.Inventory.ReverseStockMovementAsync(new ReverseStockMovementCommand
             {
                 MovementId = sale.Id,
                 Reason = ""
@@ -437,12 +437,12 @@ public class StockLifecycleIntegrationTests
         var organizationId = Guid.NewGuid();
         using var scope = _fixture.NewScope(organizationId);
 
-        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.WarehouseCases, scope.BatchCases, scope.StockCases, $"deact-{Guid.NewGuid():N}", 20, 5);
+        var (batch, warehouse) = await TestOps.CreateStockAsync(scope.Inventory, $"deact-{Guid.NewGuid():N}", 20, 5);
 
-        var deactivated = await scope.WarehouseCases.DeactivateWarehouseAsync(new DeactivateWarehouseCommand(warehouse.Id));
+        var deactivated = await scope.Inventory.DeactivateWarehouseAsync(new DeactivateWarehouseCommand(warehouse.Id));
         Assert.False(deactivated.IsActive);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => scope.StockCases.AllocateStockAsync(new AllocateStockCommand
+        await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Inventory.AllocateStockAsync(new AllocateStockCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -450,8 +450,8 @@ public class StockLifecycleIntegrationTests
         }));
 
         // Non-destructive: the current stock is still there and sellable.
-        Assert.Equal(5, await TestOps.WarehouseQuantityAsync(scope.StockCases, batch, warehouse));
-        var sale = await scope.StockCases.RecordSaleOutAsync(new RecordSaleOutCommand
+        Assert.Equal(5, await TestOps.WarehouseQuantityAsync(scope.Inventory, batch, warehouse));
+        var sale = await scope.Inventory.RecordSaleOutAsync(new RecordSaleOutCommand
         {
             BatchId = batch.Id,
             WarehouseId = warehouse.Id,
@@ -469,10 +469,10 @@ public class StockLifecycleIntegrationTests
         Guid warehouseA1, warehouseA2;
         using (var scopeA = _fixture.NewScope(organizationA))
         {
-            var (batchA, warehouse1) = await TestOps.CreateStockAsync(scopeA.WarehouseCases, scopeA.BatchCases, scopeA.StockCases, $"iso-{Guid.NewGuid():N}", 10, 10);
+            var (batchA, warehouse1) = await TestOps.CreateStockAsync(scopeA.Inventory, $"iso-{Guid.NewGuid():N}", 10, 10);
             warehouseA1 = warehouse1.Id;
 
-            var warehouse2 = await scopeA.WarehouseCases.RegisterWarehouseAsync(new RegisterWarehouseCommand
+            var warehouse2 = await scopeA.Inventory.RegisterWarehouseAsync(new RegisterWarehouseCommand
             {
                 Name = "ISO-2 " + Guid.NewGuid().ToString("N"),
                 Location = "Second site",
@@ -483,9 +483,9 @@ public class StockLifecycleIntegrationTests
             // Organization B cannot see or touch Organization A's warehouse/batch.
             using var scopeB = _fixture.NewScope(organizationB);
             await Assert.ThrowsAsync<KeyNotFoundException>(() =>
-                scopeB.WarehouseCases.RetrieveWarehouseAsync(new RetrieveWarehouseQuery(warehouseA1)));
+                scopeB.Inventory.RetrieveWarehouseAsync(new RetrieveWarehouseQuery(warehouseA1)));
             await Assert.ThrowsAsync<KeyNotFoundException>(() =>
-                scopeB.StockCases.TransferStockAsync(new TransferStockCommand
+                scopeB.Inventory.TransferStockAsync(new TransferStockCommand
                 {
                     BatchId = batchA.Id,
                     SourceWarehouseId = warehouseA1,
@@ -496,7 +496,7 @@ public class StockLifecycleIntegrationTests
 
         // Organization A still sees exactly its own data (both warehouses, both reachable).
         using var readerA = _fixture.NewScope(organizationA);
-        var activeWarehouses = (await readerA.WarehouseCases.ListWarehousesAsync(new ListWarehousesQuery { IsActive = true })).Items
+        var activeWarehouses = (await readerA.Inventory.ListWarehousesAsync(new ListWarehousesQuery { IsActive = true })).Items
             .Select(w => w.Id).ToList();
         Assert.Contains(warehouseA1, activeWarehouses);
         Assert.Contains(warehouseA2, activeWarehouses);

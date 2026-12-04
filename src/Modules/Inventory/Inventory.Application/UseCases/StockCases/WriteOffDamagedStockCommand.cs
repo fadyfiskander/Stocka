@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.StockCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.StockMovement;
 using Inventory.Contracts.UseCases.StockCases;
@@ -16,7 +16,10 @@ namespace Inventory.Application.UseCases.StockCases;
 /// warehouse placement, and records the AdjustmentOut movement with the supplied reason —
 /// all persisted by one SaveChanges via UnitOfWorkBehavior.
 /// </summary>
-public class WriteOffDamagedStockCommandHandler : IRequestHandler<WriteOffDamagedStockCommandMediatR, StockMovementDto>
+public record WriteOffDamagedStockRequest(WriteOffDamagedStockCommand Contract)
+    : ICommand<StockMovementDto>, IContractRequest<WriteOffDamagedStockCommand>;
+
+public class WriteOffDamagedStockCommandHandler : IRequestHandler<WriteOffDamagedStockRequest, StockMovementDto>
 {
     private readonly IBatchRepository _batchRepository;
     private readonly IWarehouseBatchRepository _warehouseBatchRepository;
@@ -35,7 +38,7 @@ public class WriteOffDamagedStockCommandHandler : IRequestHandler<WriteOffDamage
         _currentUser = currentUser;
     }
 
-    public async Task<StockMovementDto> Handle(WriteOffDamagedStockCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<StockMovementDto> Handle(WriteOffDamagedStockRequest request, CancellationToken cancellationToken)
     {
         var organizationId = _currentUser.OrganizationId;
 

@@ -4,9 +4,7 @@ using Catalog.Contracts.DTOs.Product;
 using Catalog.Contracts.Services;
 using Catalog.Contracts.UseCases.CategoryCases;
 using Catalog.Contracts.UseCases.ProductCases;
-using Inventory.Contracts.UseCases.BatchCases;
-using Inventory.Contracts.UseCases.StockCases;
-using Inventory.Contracts.UseCases.WarehouseCases;
+using Inventory.Contracts.Services;
 using Inventory.Infrastructure;
 using Inventory.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -98,19 +96,15 @@ public sealed class InventoryScope : IDisposable
         Sender = scope.ServiceProvider.GetRequiredService<ISender>();
         Db = scope.ServiceProvider.GetRequiredService<InventoryDbContext>();
 
-        WarehouseCases = scope.ServiceProvider.GetRequiredService<IWarehouseCases>();
-        BatchCases = scope.ServiceProvider.GetRequiredService<IBatchCases>();
-        StockCases = scope.ServiceProvider.GetRequiredService<IStockCases>();
+        Inventory = scope.ServiceProvider.GetRequiredService<IInventoryServices>();
     }
 
     public TestCurrentUserService CurrentUser { get; }
     public ISender Sender { get; }
     public InventoryDbContext Db { get; }
 
-    /// <summary>Pure contract use-case boundaries resolved from the scope's DI container.</summary>
-    public IWarehouseCases WarehouseCases { get; }
-    public IBatchCases BatchCases { get; }
-    public IStockCases StockCases { get; }
+    /// <summary>The single Inventory module entry point resolved from the scope's DI container.</summary>
+    public IInventoryServices Inventory { get; }
 
     public void Dispose() => _scope.Dispose();
 }

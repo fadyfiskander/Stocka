@@ -1,5 +1,5 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.StockCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.Stock;
 using Inventory.Contracts.DTOs.StockMovement;
@@ -17,7 +17,10 @@ namespace Inventory.Application.UseCases.StockCases;
 /// warehouse placement, and records the SaleOut movement with the Order reference. Also hosts
 /// the shared movement-to-DTO projector used by the other stock-operation handlers.
 /// </summary>
-public class RecordSaleOutCommandHandler : IRequestHandler<RecordSaleOutCommandMediatR, StockMovementDto>
+public record RecordSaleOutRequest(RecordSaleOutCommand Contract)
+    : ICommand<StockMovementDto>, IContractRequest<RecordSaleOutCommand>;
+
+public class RecordSaleOutCommandHandler : IRequestHandler<RecordSaleOutRequest, StockMovementDto>
 {
     private readonly IBatchRepository _batchRepository;
     private readonly IWarehouseBatchRepository _warehouseBatchRepository;
@@ -36,7 +39,7 @@ public class RecordSaleOutCommandHandler : IRequestHandler<RecordSaleOutCommandM
         _currentUser = currentUser;
     }
 
-    public async Task<StockMovementDto> Handle(RecordSaleOutCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<StockMovementDto> Handle(RecordSaleOutRequest request, CancellationToken cancellationToken)
     {
         var organizationId = _currentUser.OrganizationId;
 

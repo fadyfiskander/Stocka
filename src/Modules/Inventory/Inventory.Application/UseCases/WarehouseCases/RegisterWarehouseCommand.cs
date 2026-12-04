@@ -1,7 +1,8 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Inventory.Application.Bindings.WarehouseCases;
+using Inventory.Application.Common.Interfaces;
 using Inventory.Application.Repositories.Commands;
 using Inventory.Contracts.DTOs.Warehouse;
+using Inventory.Contracts.UseCases.WarehouseCases;
 using Inventory.Domain.Warehouses;
 using MediatR;
 
@@ -12,7 +13,10 @@ namespace Inventory.Application.UseCases.WarehouseCases;
 /// Creates the warehouse through the domain factory (which enforces name and type invariants)
 /// and returns the created warehouse data transfer object.
 /// </summary>
-public class RegisterWarehouseCommandHandler : IRequestHandler<RegisterWarehouseCommandMediatR, WarehouseDto>
+public record RegisterWarehouseRequest(RegisterWarehouseCommand Contract)
+    : ICommand<WarehouseDto>, IContractRequest<RegisterWarehouseCommand>;
+
+public class RegisterWarehouseCommandHandler : IRequestHandler<RegisterWarehouseRequest, WarehouseDto>
 {
     private readonly IWarehouseRepository _warehouseRepository;
     private readonly ICurrentUserService _currentUser;
@@ -23,7 +27,7 @@ public class RegisterWarehouseCommandHandler : IRequestHandler<RegisterWarehouse
         _currentUser = currentUser;
     }
 
-    public async Task<WarehouseDto> Handle(RegisterWarehouseCommandMediatR request, CancellationToken cancellationToken)
+    public async Task<WarehouseDto> Handle(RegisterWarehouseRequest request, CancellationToken cancellationToken)
     {
         var organizationId = _currentUser.OrganizationId;
         if (organizationId is null)

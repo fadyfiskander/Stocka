@@ -1,4 +1,5 @@
-﻿using Inventory.Contracts.DTOs.Reports;
+using Inventory.Contracts.DTOs.Reports;
+using Inventory.Contracts.Services;
 using Inventory.Contracts.UseCases.ReportCases;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,11 +13,11 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
     [Authorize(Roles = "Owner")]
     public class ReportsController : Controller
     {
-        private readonly IInventoryReportCases _reportCases;
+        private readonly IInventoryServices _inventory;
 
-        public ReportsController(IInventoryReportCases reportCases)
+        public ReportsController(IInventoryServices inventory)
         {
-            _reportCases = reportCases;
+            _inventory = inventory;
         }
 
         // GET: /Inventory/Reports
@@ -24,9 +25,9 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("Index")]
         public async Task<IActionResult> Index()
         {
-            ViewBag.Title = (Loc.IsEn ? "Inventory reports" : "تقارير المخزون");
-            var summary = await _reportCases.GetInventorySummaryAsync(new InventorySummaryQuery());
-            var movementTotals = await _reportCases.GetMovementTypeTotalsAsync(new MovementTypeTotalsQuery());
+            ViewBag.Title = (Loc.IsEn ? "Inventory reports" : "?????? ???????");
+            var summary = await _inventory.GetInventorySummaryAsync(new InventorySummaryQuery());
+            var movementTotals = await _inventory.GetMovementTypeTotalsAsync(new MovementTypeTotalsQuery());
             ViewBag.MovementTotals = movementTotals;
             return View(summary);
         }
@@ -35,14 +36,14 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("Warehouses")]
         public async Task<IActionResult> Warehouses(string order = "stock", bool asc = false, int page = 1, int pageSize = 20)
         {
-            ViewBag.Title = (Loc.IsEn ? "Warehouse inventory reports" : "تقارير مخزون المستودعات");
+            ViewBag.Title = (Loc.IsEn ? "Warehouse inventory reports" : "?????? ????? ??????????");
             ViewBag.Order = order;
             ViewBag.Ascending = asc;
 
-            ViewBag.RankedByStock = await _reportCases.GetWarehousesRankedByStockAsync(new WarehousesRankedByStockQuery(asc, page, pageSize));
-            ViewBag.RankedByCost = await _reportCases.GetWarehousesRankedByCostAsync(new WarehousesRankedByCostQuery(asc, page, pageSize));
-            ViewBag.ZeroStock = await _reportCases.GetZeroStockWarehousesAsync(new ZeroStockWarehousesQuery());
-            ViewBag.InactiveWithStock = await _reportCases.GetInactiveWarehousesWithStockAsync(new InactiveWarehousesWithStockQuery());
+            ViewBag.RankedByStock = await _inventory.GetWarehousesRankedByStockAsync(new WarehousesRankedByStockQuery(asc, page, pageSize));
+            ViewBag.RankedByCost = await _inventory.GetWarehousesRankedByCostAsync(new WarehousesRankedByCostQuery(asc, page, pageSize));
+            ViewBag.ZeroStock = await _inventory.GetZeroStockWarehousesAsync(new ZeroStockWarehousesQuery());
+            ViewBag.InactiveWithStock = await _inventory.GetInactiveWarehousesWithStockAsync(new InactiveWarehousesWithStockQuery());
             return View();
         }
 
@@ -50,8 +51,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("Products")]
         public async Task<IActionResult> Products(int page = 1, int pageSize = 20)
         {
-            ViewBag.Title = (Loc.IsEn ? "Zero-stock products" : "منتجات نفاد المخزون");
-            var result = await _reportCases.GetZeroStockProductsAsync(new ZeroStockProductsQuery(page, pageSize));
+            ViewBag.Title = (Loc.IsEn ? "Zero-stock products" : "?????? ???? ???????");
+            var result = await _inventory.GetZeroStockProductsAsync(new ZeroStockProductsQuery(page, pageSize));
             return View(result);
         }
 
@@ -59,33 +60,33 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("Movements")]
         public async Task<IActionResult> Movements(DateTime? from, DateTime? to, int page = 1, int pageSize = 20)
         {
-            ViewBag.Title = (Loc.IsEn ? "Stock movement reports" : "تقارير حركات المخزون");
+            ViewBag.Title = (Loc.IsEn ? "Stock movement reports" : "?????? ????? ???????");
             ViewBag.From = from;
             ViewBag.To = to;
 
-            var totals = await _reportCases.GetMovementTypeTotalsAsync(new MovementTypeTotalsQuery(from, to));
+            var totals = await _inventory.GetMovementTypeTotalsAsync(new MovementTypeTotalsQuery(from, to));
 
             if (from.HasValue && to.HasValue && from <= to)
             {
-                ViewBag.InboundOutbound = await _reportCases.GetInboundOutboundTotalsAsync(new InboundOutboundTotalsQuery(from.Value, to.Value));
+                ViewBag.InboundOutbound = await _inventory.GetInboundOutboundTotalsAsync(new InboundOutboundTotalsQuery(from.Value, to.Value));
             }
 
-            ViewBag.TransferHistory = await _reportCases.GetTransferHistoryAsync(new TransferHistoryQuery(page, pageSize, from, to));
-            ViewBag.AdjustmentHistory = await _reportCases.GetAdjustmentHistoryAsync(new AdjustmentHistoryQuery(page, pageSize, from, to));
+            ViewBag.TransferHistory = await _inventory.GetTransferHistoryAsync(new TransferHistoryQuery(page, pageSize, from, to));
+            ViewBag.AdjustmentHistory = await _inventory.GetAdjustmentHistoryAsync(new AdjustmentHistoryQuery(page, pageSize, from, to));
             return View(totals);
         }
 
         /// <summary>
         /// Stock balance reconstructed from the movement audit trail as of a date.
-        /// Reliable from the first recorded movement onward — movements are never deleted or rewritten.
+        /// Reliable from the first recorded movement onward � movements are never deleted or rewritten.
         /// </summary>
         // GET: /Inventory/Reports/Balance?asOf=&page=
         [HttpGet("Balance")]
         public async Task<IActionResult> Balance(DateTime? asOf, int page = 1, int pageSize = 20)
         {
-            ViewBag.Title = (Loc.IsEn ? "Historical balance" : "الرصيد التاريخي");
+            ViewBag.Title = (Loc.IsEn ? "Historical balance" : "?????? ????????");
             ViewBag.AsOf = asOf ?? DateTime.UtcNow;
-            var result = await _reportCases.GetHistoricalBalanceAsync(new HistoricalBalanceQuery(ViewBag.AsOf, page, pageSize));
+            var result = await _inventory.GetHistoricalBalanceAsync(new HistoricalBalanceQuery(ViewBag.AsOf, page, pageSize));
             return View(result);
         }
     }

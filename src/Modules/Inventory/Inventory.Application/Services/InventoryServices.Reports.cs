@@ -1,35 +1,14 @@
-using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Common.Models;
-using Inventory.Application.Repositories.Queries;
 using Inventory.Contracts.DTOs.Batch;
 using Inventory.Contracts.DTOs.Reports;
 using Inventory.Contracts.DTOs.StockMovement;
 using Inventory.Contracts.UseCases.ReportCases;
 
-namespace Inventory.Application.UseCases.ReportCases;
+namespace Inventory.Application.Services;
 
-/// <summary>
-/// Implements the IInventoryReportCases module boundary contract by mapping each report query
-/// directly onto its repository method, scoped to the current Organization,
-/// with paging bounds clamped in one place (the Page/Size helpers).
-/// </summary>
-public class InventoryReportCases : IInventoryReportCases
+public partial class InventoryServices
 {
-    private readonly IInventoryReportQueryRepository _reportRepository;
-    private readonly ICurrentUserService _currentUser;
-
-    public InventoryReportCases(IInventoryReportQueryRepository reportRepository, ICurrentUserService currentUser)
-    {
-        _reportRepository = reportRepository;
-        _currentUser = currentUser;
-    }
-
-    private Guid OrganizationId =>
-        _currentUser.OrganizationId
-        ?? throw new InvalidOperationException("OrganizationId is missing from the current user context.");
-
-    private static int Page(int page) => Math.Max(1, page);
-    private static int Size(int pageSize) => Math.Clamp(pageSize, 1, 100);
+    #region Warehouse reports
 
     public async Task<IEnumerable<WarehouseStockSummaryDto>> GetWarehouseStockSummaryAsync(WarehouseStockSummaryQuery query, CancellationToken cancellationToken = default)
         => await _reportRepository.GetWarehouseStockSummaryAsync(cancellationToken);
@@ -49,11 +28,19 @@ public class InventoryReportCases : IInventoryReportCases
     public async Task<IEnumerable<WarehouseStockSummaryDto>> GetInactiveWarehousesWithStockAsync(InactiveWarehousesWithStockQuery query, CancellationToken cancellationToken = default)
         => await _reportRepository.GetInactiveWarehousesWithStockAsync(cancellationToken);
 
+    #endregion
+
+    #region Stock quantity reports
+
     public async Task<PaginatedResult<ZeroStockProductDto>> GetZeroStockProductsAsync(ZeroStockProductsQuery query, CancellationToken cancellationToken = default)
         => await _reportRepository.GetZeroStockProductsAsync(Page(query.Page), Size(query.PageSize));
 
     public async Task<IEnumerable<BatchDto>> GetBatchesWithZeroRemainingAsync(BatchesWithZeroRemainingQuery query, CancellationToken cancellationToken = default)
         => await _reportRepository.GetBatchesWithZeroRemainingAsync(cancellationToken);
+
+    #endregion
+
+    #region Movement reports
 
     public async Task<IEnumerable<MovementTypeTotalsDto>> GetMovementTypeTotalsAsync(MovementTypeTotalsQuery query, CancellationToken cancellationToken = default)
         => await _reportRepository.GetMovementTotalsByTypeAsync(query.DateFromUtc, query.DateToUtc);
@@ -75,18 +62,24 @@ public class InventoryReportCases : IInventoryReportCases
     public async Task<PaginatedResult<HistoricalBalanceDto>> GetHistoricalBalanceAsync(HistoricalBalanceQuery query, CancellationToken cancellationToken = default)
         => await _reportRepository.GetHistoricalBalanceAsync(query.AsOfUtc, Page(query.Page), Size(query.PageSize));
 
+    #endregion
+
+    #region Summary
+
     public async Task<InventorySummaryDto> GetInventorySummaryAsync(InventorySummaryQuery query, CancellationToken cancellationToken = default)
     {
-        var totalWarehouses = await _reportRepository.GetWarehouseCountAsync();
-        var activeWarehouses = await _reportRepository.GetActiveWarehouseCountAsync();
-        var totalBatches = await _reportRepository.GetBatchCountAsync();
-        var exhaustedBatches = await _reportRepository.GetExhaustedBatchCountAsync();
-        var unitsInWarehouses = await _reportRepository.GetTotalUnitsInWarehousesAsync();
-        var unallocatedUnits = await _reportRepository.GetTotalUnallocatedUnitsAsync();
-        var totalCost = await _reportRepository.GetTotalInventoryCostAsync();
+        var totalWarehouses = await _reportRepository.GetWarehouseCountAsync(cancellationToken);
+        var activeWarehouses = await _reportRepository.GetActiveWarehouseCountAsync(cancellationToken);
+        var totalBatches = await _reportRepository.GetBatchCountAsync(cancellationToken);
+        var exhaustedBatches = await _reportRepository.GetExhaustedBatchCountAsync(cancellationToken);
+        var unitsInWarehouses = await _reportRepository.GetTotalUnitsInWarehousesAsync(cancellationToken);
+        var unallocatedUnits = await _reportRepository.GetTotalUnallocatedUnitsAsync(cancellationToken);
+        var totalCost = await _reportRepository.GetTotalInventoryCostAsync(cancellationToken);
 
         return new InventorySummaryDto(
             OrganizationId, totalWarehouses, activeWarehouses, totalBatches, exhaustedBatches,
             unitsInWarehouses, unallocatedUnits, totalCost, DateTime.UtcNow);
     }
+
+    #endregion
 }

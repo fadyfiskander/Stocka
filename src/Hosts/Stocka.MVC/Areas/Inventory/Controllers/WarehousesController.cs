@@ -1,4 +1,5 @@
-﻿using Inventory.Contracts.DTOs.Warehouse;
+using Inventory.Contracts.DTOs.Warehouse;
+using Inventory.Contracts.Services;
 using Inventory.Contracts.UseCases.ReportCases;
 using Inventory.Contracts.UseCases.WarehouseCases;
 using Microsoft.AspNetCore.Authorization;
@@ -12,13 +13,11 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
     [Authorize(Roles = "Owner")]
     public class WarehousesController : Controller
     {
-        private readonly IWarehouseCases _warehouseCases;
-        private readonly IInventoryReportCases _reportCases;
+        private readonly IInventoryServices _inventory;
 
-        public WarehousesController(IWarehouseCases warehouseCases, IInventoryReportCases reportCases)
+        public WarehousesController(IInventoryServices inventory)
         {
-            _warehouseCases = warehouseCases;
-            _reportCases = reportCases;
+            _inventory = inventory;
         }
 
         // GET: /Inventory/Warehouses
@@ -26,9 +25,9 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("Index")]
         public async Task<IActionResult> Index(bool? isActive, int page = 1, int pageSize = 20)
         {
-            ViewBag.Title = (Loc.IsEn ? "Warehouses" : "المستودعات");
+            ViewBag.Title = (Loc.IsEn ? "Warehouses" : "??????????");
             var query = new ListWarehousesQuery { IsActive = isActive, Page = page, PageSize = pageSize };
-            var warehouses = await _warehouseCases.ListWarehousesAsync(query);
+            var warehouses = await _inventory.ListWarehousesAsync(query);
             return View(warehouses);
         }
 
@@ -38,16 +37,16 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             if (id == Guid.Empty)
             {
-                TempData["Error"] = (Loc.IsEn ? "Warehouse ID is required." : "معرّف المستودع مطلوب.");
+                TempData["Error"] = (Loc.IsEn ? "Warehouse ID is required." : "????? ???????? ?????.");
                 return RedirectToAction(nameof(Index));
             }
 
             try
             {
-                ViewBag.Title = (Loc.IsEn ? "Warehouse details" : "تفاصيل المستودع");
-                var warehouse = await _warehouseCases.RetrieveWarehouseAsync(new RetrieveWarehouseQuery(id));
-                var inventory = await _reportCases.GetWarehouseInventoryAsync(new WarehouseInventoryQuery(id, inventoryPage, pageSize));
-                var rankedStock = await _reportCases.GetWarehousesRankedByStockAsync(new WarehousesRankedByStockQuery(Descending: true, Page: 1, PageSize: 100));
+                ViewBag.Title = (Loc.IsEn ? "Warehouse details" : "?????? ????????");
+                var warehouse = await _inventory.RetrieveWarehouseAsync(new RetrieveWarehouseQuery(id));
+                var inventory = await _inventory.GetWarehouseInventoryAsync(new WarehouseInventoryQuery(id, inventoryPage, pageSize));
+                var rankedStock = await _inventory.GetWarehousesRankedByStockAsync(new WarehousesRankedByStockQuery(Descending: true, Page: 1, PageSize: 100));
                 ViewBag.TotalUnits = rankedStock.Items.FirstOrDefault(w => w.WarehouseId == id)?.TotalUnits ?? 0;
                 ViewBag.InventoryPage = inventoryPage;
                 ViewBag.Inventory = inventory;
@@ -69,7 +68,7 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("Create")]
         public IActionResult Create()
         {
-            ViewBag.Title = (Loc.IsEn ? "Register warehouse" : "تسجيل مستودع");
+            ViewBag.Title = (Loc.IsEn ? "Register warehouse" : "????? ??????");
             return View(new RegisterWarehouseCommand());
         }
 
@@ -83,8 +82,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
 
             try
             {
-                var result = await _warehouseCases.RegisterWarehouseAsync(command);
-                TempData["Success"] = (Loc.IsEn ? $"Warehouse '{result.Name}' registered." : $"تم تسجيل المستودع «{result.Name}».");
+                var result = await _inventory.RegisterWarehouseAsync(command);
+                TempData["Success"] = (Loc.IsEn ? $"Warehouse '{result.Name}' registered." : $"?? ????? ???????? �{result.Name}�.");
                 return RedirectToAction(nameof(Details), new { id = result.Id });
             }
             catch (ArgumentException ex)
@@ -105,14 +104,14 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             if (id == Guid.Empty)
             {
-                TempData["Error"] = (Loc.IsEn ? "Warehouse ID is required." : "معرّف المستودع مطلوب.");
+                TempData["Error"] = (Loc.IsEn ? "Warehouse ID is required." : "????? ???????? ?????.");
                 return RedirectToAction(nameof(Index));
             }
 
             try
             {
-                var warehouse = await _warehouseCases.RetrieveWarehouseAsync(new RetrieveWarehouseQuery(id));
-                ViewBag.Title = (Loc.IsEn ? "Edit warehouse" : "تعديل مستودع");
+                var warehouse = await _inventory.RetrieveWarehouseAsync(new RetrieveWarehouseQuery(id));
+                ViewBag.Title = (Loc.IsEn ? "Edit warehouse" : "????? ??????");
                 return View(new UpdateWarehouseCommand
                 {
                     WarehouseId = warehouse.Id,
@@ -139,8 +138,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
 
             try
             {
-                var result = await _warehouseCases.UpdateWarehouseAsync(command);
-                TempData["Success"] = (Loc.IsEn ? $"Warehouse '{result.Name}' updated." : $"تم تحديث المستودع «{result.Name}».");
+                var result = await _inventory.UpdateWarehouseAsync(command);
+                TempData["Success"] = (Loc.IsEn ? $"Warehouse '{result.Name}' updated." : $"?? ????? ???????? �{result.Name}�.");
                 return RedirectToAction(nameof(Details), new { id = result.Id });
             }
             catch (KeyNotFoundException ex)
@@ -167,8 +166,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             try
             {
-                var result = await _warehouseCases.ActivateWarehouseAsync(new ActivateWarehouseCommand(id));
-                TempData["Success"] = (Loc.IsEn ? $"Warehouse '{result.Name}' activated." : $"تم تفعيل المستودع «{result.Name}».");
+                var result = await _inventory.ActivateWarehouseAsync(new ActivateWarehouseCommand(id));
+                TempData["Success"] = (Loc.IsEn ? $"Warehouse '{result.Name}' activated." : $"?? ????? ???????? �{result.Name}�.");
             }
             catch (Exception ex) when (ex is KeyNotFoundException || ex is ArgumentException || ex is InvalidOperationException)
             {
@@ -185,8 +184,8 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         {
             try
             {
-                var result = await _warehouseCases.DeactivateWarehouseAsync(new DeactivateWarehouseCommand(id));
-                TempData["Success"] = (Loc.IsEn ? $"Warehouse '{result.Name}' deactivated (historical data preserved)." : $"تم إيقاف المستودع «{result.Name}» (حُفظت البيانات التاريخية).");
+                var result = await _inventory.DeactivateWarehouseAsync(new DeactivateWarehouseCommand(id));
+                TempData["Success"] = (Loc.IsEn ? $"Warehouse '{result.Name}' deactivated (historical data preserved)." : $"?? ????? ???????? �{result.Name}� (????? ???????? ?????????).");
             }
             catch (Exception ex) when (ex is KeyNotFoundException || ex is ArgumentException || ex is InvalidOperationException)
             {
@@ -200,13 +199,13 @@ namespace Stocka.MVC.Areas.Inventory.Controllers
         [HttpGet("SearchByName")]
         public async Task<IActionResult> SearchByName(string? name)
         {
-            ViewBag.Title = (Loc.IsEn ? "Search warehouses" : "بحث عن مستودعات");
+            ViewBag.Title = (Loc.IsEn ? "Search warehouses" : "??? ?? ????????");
             if (string.IsNullOrWhiteSpace(name))
                 return View(Enumerable.Empty<WarehouseDto>());
 
             try
             {
-                var warehouses = await _warehouseCases.RetrieveWarehousesByNameAsync(new RetrieveWarehousesByNameQuery(name));
+                var warehouses = await _inventory.RetrieveWarehousesByNameAsync(new RetrieveWarehousesByNameQuery(name));
                 return View(warehouses);
             }
             catch (ArgumentException ex)
