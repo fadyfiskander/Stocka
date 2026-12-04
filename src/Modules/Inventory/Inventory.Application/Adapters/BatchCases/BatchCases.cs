@@ -1,6 +1,5 @@
-using BuildingBlocks.Application.Abstractions;
 using BuildingBlocks.Application.Common.Models;
-using Catalog.Contracts.UseCases.ProductCases;
+using Catalog.Contracts.Services;
 using Inventory.Application.Bindings.BatchCases;
 using Inventory.Application.Repositories.Queries;
 using Inventory.Contracts.DTOs.Batch;
@@ -18,11 +17,11 @@ namespace Inventory.Application.Adapters.BatchCases;
 /// Registered in DI as the implementation of the module boundary contract.
 /// </summary>
 public class BatchCases(
-    IMediator mediator, 
+    IMediator mediator,
     IBatchQueryRepository batchQuery,
     IWarehouseBatchQueryRepository warehouseBatchQuery,
     IStockMovementQueryRepository stockMovementQuery,
-    IProductCases productCases) : IBatchCases
+    ICatalogServices catalogServices) : IBatchCases
 {
     public async Task<BatchDetailsDto> RetrieveBatchAsync(RetrieveBatchQuery query, CancellationToken cancellationToken = default)
     {
@@ -108,8 +107,8 @@ public class BatchCases(
             .Distinct()
             .ToArray();
 
-        var products = await productCases.ListProductsByIdsAsync(
-            new ListProductsByIdsQuery(productIds),
+        var products = await catalogServices.ListProductsByIdsAsync(
+            productIds,
             cancellationToken);
 
         var productNames = products.ToDictionary(product => product.Id, product => product.Name);

@@ -1,19 +1,23 @@
 ﻿using BuildingBlocks.Application.Abstractions;
-using Catalog.Application.Bindings.ProductCases;
+using Catalog.Application.Common.Interfaces;
 using Catalog.Application.DTOs.Product;
 using Catalog.Application.Repositories.Commands;
 using Catalog.Contracts.DTOs.Product;
+using Catalog.Contracts.UseCases.ProductCases;
 using Catalog.Domain.Categories;
 using Catalog.Domain.Products;
 using MediatR;
 
 namespace Catalog.Application.UseCases.Products
 {
+    public record RegisterProductRequest(RegisterProductCommand Contract)
+        : ICommand<ProductDto?>, IContractRequest<RegisterProductCommand>;
+
     /// <summary>
     /// Creates the product through the domain factory (which enforces name/price invariants)
     /// and returns the created product data transfer object.
     /// </summary>
-    public class RegisterProductCommandHandler : IRequestHandler<RegisterProductCommandMediatR, ProductDto?>
+    public class RegisterProductCommandHandler : IRequestHandler<RegisterProductRequest, ProductDto?>
     {
         private readonly IProductRepository _productRepository;
         private readonly ICurrentUserService _currentUserContext;
@@ -24,7 +28,7 @@ namespace Catalog.Application.UseCases.Products
             _currentUserContext = currentUserContext;
         }
 
-        public async Task<ProductDto?> Handle(RegisterProductCommandMediatR request, CancellationToken cancellationToken)
+        public async Task<ProductDto?> Handle(RegisterProductRequest request, CancellationToken cancellationToken)
         {
             // Business validations
             if (string.IsNullOrWhiteSpace(request.Contract.Name))

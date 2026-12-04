@@ -1,4 +1,4 @@
-using Catalog.Application.Bindings.ProductCases;
+using Catalog.Application.Common.Interfaces;
 using Catalog.Application.DTOs.Product;
 using Catalog.Application.Repositories.Commands;
 using Catalog.Contracts.DTOs.Product;
@@ -8,10 +8,13 @@ using MediatR;
 
 namespace Catalog.Application.UseCases.Products
 {
+    public record DeactivateProductRequest(DeactivateProductCommand Contract)
+        : ICommand<ProductDto>, IContractRequest<DeactivateProductCommand>;
+
     /// <summary>
     /// Deactivates an existing product (non-destructive; history is kept).
     /// </summary>
-    public class DeactivateProductCommandHandler : IRequestHandler<DeactivateProductCommandMediatR, ProductDto>
+    public class DeactivateProductCommandHandler : IRequestHandler<DeactivateProductRequest, ProductDto>
     {
         private readonly IProductRepository _productRepository;
 
@@ -20,7 +23,7 @@ namespace Catalog.Application.UseCases.Products
             _productRepository = productRepository;
         }
 
-        public async Task<ProductDto> Handle(DeactivateProductCommandMediatR request, CancellationToken cancellationToken)
+        public async Task<ProductDto> Handle(DeactivateProductRequest request, CancellationToken cancellationToken)
         {
             if (request.Contract.ProductId == Guid.Empty)
                 throw new ArgumentException("Product ID is required.", nameof(request.Contract.ProductId));

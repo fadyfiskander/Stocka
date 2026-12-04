@@ -1,4 +1,4 @@
-using Catalog.Application.Bindings.CategoryCases;
+using Catalog.Application.Common.Interfaces;
 using Catalog.Application.DTOs.Category;
 using Catalog.Application.Repositories.Commands;
 using Catalog.Contracts.DTOs.Category;
@@ -8,10 +8,13 @@ using MediatR;
 
 namespace Catalog.Application.UseCases.Categories
 {
+    public record DeactivateCategoryRequest(DeactivateCategoryCommand Contract)
+        : ICommand<CategoryDto>, IContractRequest<DeactivateCategoryCommand>;
+
     /// <summary>
     /// Deactivates an existing category (non-destructive; history is kept).
     /// </summary>
-    public class DeactivateCategoryCommandHandler : IRequestHandler<DeactivateCategoryCommandMediatR, CategoryDto>
+    public class DeactivateCategoryCommandHandler : IRequestHandler<DeactivateCategoryRequest, CategoryDto>
     {
         private readonly ICategoryRepository _categoryRepository;
 
@@ -20,7 +23,7 @@ namespace Catalog.Application.UseCases.Categories
             _categoryRepository = categoryRepository;
         }
 
-        public async Task<CategoryDto> Handle(DeactivateCategoryCommandMediatR request, CancellationToken cancellationToken)
+        public async Task<CategoryDto> Handle(DeactivateCategoryRequest request, CancellationToken cancellationToken)
         {
             if (request.Contract.CategoryId == Guid.Empty)
                 throw new ArgumentException("Category ID is required.", nameof(request.Contract.CategoryId));

@@ -1,4 +1,4 @@
-using Catalog.Application.Bindings.ProductCases;
+using Catalog.Application.Common.Interfaces;
 using Catalog.Application.DTOs.Product;
 using Catalog.Application.Repositories.Commands;
 using Catalog.Application.Repositories.Queries.Category;
@@ -10,11 +10,14 @@ using MediatR;
 
 namespace Catalog.Application.UseCases.Products
 {
+    public record UpdateProductRequest(UpdateProductCommand Contract)
+        : ICommand<ProductDto>, IContractRequest<UpdateProductCommand>;
+
     /// <summary>
     /// Applies a partial update of an existing product: only provided (non-null)
     /// contract fields change.
     /// </summary>
-    public class UpdateProductCommandHandler : IRequestHandler<UpdateProductCommandMediatR, ProductDto>
+    public class UpdateProductCommandHandler : IRequestHandler<UpdateProductRequest, ProductDto>
     {
         private readonly IProductRepository _productRepository;
         private readonly ICategoryQueryRepository _categoryQueryRepository;
@@ -27,7 +30,7 @@ namespace Catalog.Application.UseCases.Products
             _categoryQueryRepository = categoryQueryRepository;
         }
 
-        public async Task<ProductDto> Handle(UpdateProductCommandMediatR request, CancellationToken cancellationToken)
+        public async Task<ProductDto> Handle(UpdateProductRequest request, CancellationToken cancellationToken)
         {
             if (request.Contract.ProductId == Guid.Empty)
                 throw new ArgumentException("Product ID is required.", nameof(request.Contract.ProductId));
@@ -54,7 +57,7 @@ namespace Catalog.Application.UseCases.Products
                 if (request.Contract.CategoryId.Value == Guid.Empty)
                     throw new ArgumentException("Category ID must be a valid value.", nameof(request.Contract.CategoryId));
 
-                var categoryExists = await _categoryQueryRepository.GetByIdAsync(request.Contract.CategoryId.Value);
+                var categoryExists = await _categoryQueryRepository.GetByIdAsync(request.Contract.CategoryId.Value, cancellationToken);
                 if (categoryExists is null)
                     throw new KeyNotFoundException($"Category with id '{request.Contract.CategoryId}' was not found.");
 
