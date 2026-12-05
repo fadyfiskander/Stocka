@@ -41,7 +41,7 @@ namespace Catalog.Domain.Tests.Entities.Products
             Assert.Equal(price, product.SellingPrice);
             Assert.Equal(barcode, product.Barcode);
             Assert.True(product.IsActive);
-            Assert.Null(product.ImagePath);
+            Assert.Equal(Product.DefaultImagePath, product.ImagePath);
             Assert.NotEqual(default, product.Id);
         }
 
@@ -306,14 +306,24 @@ namespace Catalog.Domain.Tests.Entities.Products
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
-        public void ChangeImage_WithNullOrWhitespace_ShouldSetImagePathToNull(string? imagePath)
+        public void ChangeImage_WithNullOrWhitespace_ShouldResetToDefaultImage(string? imagePath)
         {
             var product = CreateValidProduct();
             product.ChangeImage("/images/some.png");
 
             product.ChangeImage(imagePath);
 
-            Assert.Null(product.ImagePath);
+            Assert.Equal(Product.DefaultImagePath, product.ImagePath);
+        }
+
+        [Fact]
+        public void ChangeImage_WithNull_OnNewProduct_ShouldKeepDefaultImage()
+        {
+            var product = CreateValidProduct();
+
+            product.ChangeImage(null);
+
+            Assert.Equal(Product.DefaultImagePath, product.ImagePath);
         }
 
         #endregion
