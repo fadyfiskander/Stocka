@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="No product image">
+  <rect width="240" height="240" fill="#f1f5f9"/>
+  <g fill="none" stroke="#94a3b8" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="48" y="64" width="144" height="112" rx="12"/>
+    <circle cx="92" cy="104" r="12"/>
+    <path d="M60 160l40-40 28 28 24-20 48 44"/>
+  </g>
+  <text x="120" y="204" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" fill="#94a3b8">No image</text>
+</svg>

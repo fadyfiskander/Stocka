@@ -13,6 +13,20 @@ using System.Globalization;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Detect whether we run inside a container. The official .NET images set
+// DOTNET_RUNNING_IN_CONTAINER=true; we also accept the "CONTAINER" marker
+// (set by some orchestrators) as a fallback. In a container we serve plain
+// HTTP and let an outer proxy terminate TLS.
+var isContainer =
+    string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase) ||
+    string.Equals(Environment.GetEnvironmentVariable("CONTAINER"), "true", StringComparison.OrdinalIgnoreCase);
+
+// Hosting knobs, overridable via configuration/env (Hosting__UseHttpsRedirection, ...).
+var useHttpsRedirection = builder.Configuration.GetValue(
+    "Hosting:UseHttpsRedirection", !isContainer);
+var useSecureCookies = builder.Configuration.GetValue(
+    "Hosting:UseSecureCookies", !isContainer);
+
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 builder.Services.AddLocalization();
@@ -49,7 +63,9 @@ builder.Services
 
         options.Cookie.Name = "Stocka.Auth";
         options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SecurePolicy = useSecureCookies
+            ? CookieSecurePolicy.Always
+            : CookieSecurePolicy.SameAsRequest;
 
         options.Cookie.SameSite = SameSiteMode.Lax;
 
@@ -61,27 +77,52 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
-// Auto-migrate databases on startup (development only — use with care in production)
-if (app.Environment.IsDevelopment())
+// Auto-migrate databases on startup. Enabled in Development and inside containers
+// (override with "Database:AutoMigrate"). SQL Server may still be starting, so retry.
+var autoMigrate = builder.Configuration.GetValue(
+    "Database:AutoMigrate", app.Environment.IsDevelopment() || isContainer);
+
+if (autoMigrate)
 {
     using var scope = app.Services.CreateScope();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+
+    async Task MigrateWithRetryAsync(Func<Task> migrate, string name)
+    {
+        const int maxAttempts = 10;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                await migrate();
+                logger.LogInformation("{Context} database migrated.", name);
+                return;
+            }
+            catch (Exception ex) when (attempt < maxAttempts)
+            {
+                logger.LogWarning(ex, "Migration of {Context} failed (attempt {Attempt}/{Max}); retrying in 5s.",
+                    name, attempt, maxAttempts);
+                await Task.Delay(TimeSpan.FromSeconds(5));
+            }
+        }
+    }
+
     try
     {
         var catalogCtx = scope.ServiceProvider.GetService<Catalog.Infrastructure.Contexts.CatalogDbContext>();
-        if (catalogCtx != null) await catalogCtx.Database.MigrateAsync();
+        if (catalogCtx != null) await MigrateWithRetryAsync(() => catalogCtx.Database.MigrateAsync(), "Catalog");
 
         var inventoryCtx = scope.ServiceProvider.GetService<InventoryDbContext>();
-        if (inventoryCtx != null) await inventoryCtx.Database.MigrateAsync();
+        if (inventoryCtx != null) await MigrateWithRetryAsync(() => inventoryCtx.Database.MigrateAsync(), "Inventory");
 
         var organizationCtx = scope.ServiceProvider.GetService<Organization.Infrastructure.Contexts.OrganizationDbContext>();
-        if (organizationCtx != null) await organizationCtx.Database.MigrateAsync();
+        if (organizationCtx != null) await MigrateWithRetryAsync(() => organizationCtx.Database.MigrateAsync(), "Organization");
 
         var identityCtx = scope.ServiceProvider.GetService<Identity.Infrastructure.Persistence.AppIdentityDbContext>();
-        if (identityCtx != null) await identityCtx.Database.MigrateAsync();
+        if (identityCtx != null) await MigrateWithRetryAsync(() => identityCtx.Database.MigrateAsync(), "Identity");
     }
     catch (Exception ex)
     {
-        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         logger.LogError(ex, "An error occurred while migrating the database.");
     }
 }
@@ -90,11 +131,20 @@ if (app.Environment.IsDevelopment())
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
+
+    // HSTS is only meaningful when this host actually serves HTTPS. In the
+    // container deployment TLS is terminated upstream, so we skip it there.
+    if (useHttpsRedirection)
+    {
+        app.UseHsts();
+    }
 }
 
-app.UseHttpsRedirection();
+if (useHttpsRedirection)
+{
+    app.UseHttpsRedirection();
+}
+
 var supportedCultures = new[] { new CultureInfo("ar"), new CultureInfo("en") };
 app.UseRequestLocalization(new RequestLocalizationOptions
 {
@@ -123,7 +173,12 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 #region Photino.NET single-instance lock and window
-if (app.Environment.IsDevelopment())
+// The desktop window is a local-development convenience only. It must never
+// run inside a container (no display) or when explicitly disabled.
+var enableDesktopWindow = builder.Configuration.GetValue(
+    "Hosting:EnableDesktopWindow", app.Environment.IsDevelopment() && !isContainer);
+
+if (app.Environment.IsDevelopment() && enableDesktopWindow)
 {
     // All endpoints must be mapped BEFORE the server starts: mapping after StartAsync
     // throws, and the window would load an app with no controllers registered.
