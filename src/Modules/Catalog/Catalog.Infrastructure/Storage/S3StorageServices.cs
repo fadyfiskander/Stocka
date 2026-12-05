@@ -1,6 +1,7 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using Amazon.S3.Util;
 using Catalog.Application.Common.Interfaces;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -8,92 +9,82 @@ using Microsoft.Extensions.Options;
 namespace Catalog.Infrastructure.Storage;
 
 /// <summary>
-/// Product image storage backed by any S3-compatible object store.
-/// In Docker this points at RustFS; locally it can point at RustFS, MinIO, or AWS S3.
+/// Product image storage backed by any S3-compatible object store (RustFS, MinIO, AWS S3).
+/// The bucket stays private: images are never exposed through the storage endpoint.
+/// They are streamed back to clients by the application (Catalog image endpoint),
+/// so the internal address (e.g. http://rustfs:9000) never leaks to the browser.
+/// Register as a singleton: it owns one S3 client and caches the "bucket ensured" state.
 /// </summary>
-internal sealed class S3StorageServices : IStorageServices
+internal sealed class S3StorageServices : IStorageServices, IDisposable
 {
-    // Object content type used for product images. The IStorageServices contract
-    // carries a raw stream only, so the content type cannot be supplied per-call.
-    private const string DefaultContentType = "application/octet-stream";
-
     private readonly AmazonS3Client _client;
-    private readonly S3StorageOptions _options;
+    private readonly string _bucket;
     private readonly ILogger<S3StorageServices> _logger;
-    private readonly SemaphoreSlim _ensureLock = new(1, 1);
-    private bool _bucketEnsured;
+    private readonly SemaphoreSlim _bucketLock = new(1, 1);
+    private volatile bool _bucketReady;
 
     public S3StorageServices(IOptions<S3StorageOptions> options, ILogger<S3StorageServices> logger)
     {
-        _options = options.Value;
-        _logger = logger;
+        var opts = options.Value;
 
-        if (!_options.IsConfigured)
+        if (!opts.IsConfigured)
             throw new InvalidOperationException(
                 "S3 storage is not configured. Set the Storage section (ServiceUrl, AccessKey, SecretKey, BucketName).");
 
-        var config = new AmazonS3Config
-        {
-            ServiceURL = _options.ServiceUrl,
-            ForcePathStyle = _options.ForcePathStyle
-        };
-
-        _client = new AmazonS3Client(
-            new BasicAWSCredentials(_options.AccessKey, _options.SecretKey),
-            config);
+        _bucket = opts.BucketName;
+        _logger = logger;
+        _client = CreateClient(opts);
     }
 
+    // ───────────────────────── Public API ─────────────────────────
+
     /// <summary>
-    /// Uploads a product image to the S3-compatible object store, ensuring the bucket exists and is configured for public read access if requested.
+    /// Uploads (or replaces) the product image and returns its object key.
+    /// The key is stable and storage-agnostic; clients read the image through the app endpoint, not a storage URL.
     /// </summary>
-    /// <param name="organizationId"></param>
-    /// <param name="productId"></param>
-    /// <param name="imageFile"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
     public async Task<string> UploadProductImageAsync(
         Guid organizationId,
         Guid productId,
         Stream imageFile,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(imageFile);
+
         await EnsureBucketAsync(cancellationToken);
 
         var key = BuildObjectKey(organizationId, productId);
 
-        if(imageFile is null)
+        var (content, ownsContent) = await ToSeekableAsync(imageFile, cancellationToken);
+        try
         {
-            _logger.LogInformation("No product image provided for product {ProductId}; skipping upload.", productId);
-            return BuildPublicUrl(key);
+            var contentType = await DetectContentTypeAsync(content, cancellationToken);
+
+            await _client.PutObjectAsync(new PutObjectRequest
+            {
+                BucketName = _bucket,
+                Key = key,
+                InputStream = content,
+                ContentType = contentType,
+                AutoCloseStream = false
+            }, cancellationToken);
+
+            _logger.LogInformation(
+                "Uploaded product image {ProductId} to {Bucket}/{Key} ({ContentType})",
+                productId, _bucket, key, contentType);
+
+            return key;
         }
-
-        var request = new PutObjectRequest
+        finally
         {
-            BucketName = _options.BucketName,
-            Key = key,
-            InputStream = imageFile,
-            ContentType = DefaultContentType,
-            AutoCloseStream = false,
-            // RustFS/MinIO compatibility: avoid SigV4 streaming payload signing and
-            // the SDK v4 default trailing CRC32 checksum, which some S3-compatible
-            // servers reject.
-            DisablePayloadSigning = true,
-            DisableDefaultChecksumValidation = true
-        };
-
-        await _client.PutObjectAsync(request, cancellationToken);
-        _logger.LogInformation("Uploaded product image for product {ProductId} to {Bucket}/{Key}", productId, _options.BucketName, key);
-
-        return BuildPublicUrl(key);
+            if (ownsContent)
+                await content.DisposeAsync();
+        }
     }
 
     /// <summary>
-    /// Retrieves a product image from the S3-compatible object store as a stream. The caller is responsible for disposing the stream.
+    /// Opens the product image as a stream. The caller must dispose it.
+    /// Throws <see cref="FileNotFoundException"/> when the image does not exist.
     /// </summary>
-    /// <param name="organizationId"></param>
-    /// <param name="productId"></param>
-    /// <param name="cancellationToken"></param>
-    /// <returns></returns>
     public async Task<Stream> GetProductImageAsync(
         Guid organizationId,
         Guid productId,
@@ -101,108 +92,117 @@ internal sealed class S3StorageServices : IStorageServices
     {
         var key = BuildObjectKey(organizationId, productId);
 
-        var response = await _client.GetObjectAsync(new GetObjectRequest
+        try
         {
-            BucketName = _options.BucketName,
-            Key = key
-        }, cancellationToken);
+            var response = await _client.GetObjectAsync(new GetObjectRequest
+            {
+                BucketName = _bucket,
+                Key = key
+            }, cancellationToken);
 
-        return response.ResponseStream;
+            return response.ResponseStream;
+        }
+        catch (AmazonS3Exception ex) when (ex.ErrorCode is "NoSuchKey" or "NoSuchBucket"
+                                           || ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            throw new FileNotFoundException($"Product image not found: {key}", key, ex);
+        }
     }
 
-    /// <summary>
-    /// Same object naming used by the original placeholder: {organizationId}/Products/{productId}.
-    /// </summary>
+    public void Dispose()
+    {
+        _client.Dispose();
+        _bucketLock.Dispose();
+    }
+
+    // ───────────────────────── Client setup ─────────────────────────
+
+    private static AmazonS3Client CreateClient(S3StorageOptions opts)
+    {
+        var config = new AmazonS3Config
+        {
+            ServiceURL = opts.ServiceUrl,
+            ForcePathStyle = opts.ForcePathStyle,
+
+            // S3-compatible servers (RustFS/MinIO): the SDK v4 adds CRC32 checksums to every
+            // request/response by default, which some of them reject. Only use them when required.
+            RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
+            ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
+        };
+
+        return new AmazonS3Client(new BasicAWSCredentials(opts.AccessKey, opts.SecretKey), config);
+    }
+
+    // ───────────────────────── Object key ─────────────────────────
+
+    /// <summary>{organizationId}/Products/{productId} (no dashes).</summary>
     private static string BuildObjectKey(Guid organizationId, Guid productId)
         => $"{organizationId:N}/Products/{productId:N}";
 
-    private string BuildPublicUrl(string key)
-    {
-        var baseUrl = string.IsNullOrWhiteSpace(_options.PublicBaseUrl)
-            ? _options.ServiceUrl
-            : _options.PublicBaseUrl;
+    // ───────────────────────── Upload helpers ─────────────────────────
 
-        return $"{baseUrl!.TrimEnd('/')}/{_options.BucketName}/{key}";
+    /// <summary>Content type is sniffed from the bytes; the stream position is restored afterwards.</summary>
+    private static async Task<string> DetectContentTypeAsync(Stream seekable, CancellationToken ct)
+    {
+        var start = seekable.Position;
+        var header = new byte[ImageContentType.HeaderLength];
+
+        var read = await seekable.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, ct);
+        seekable.Position = start;
+
+        return ImageContentType.Detect(header.AsSpan(0, read));
     }
 
-    private async Task EnsureBucketAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// PutObject needs a seekable stream (length + position). If the caller's stream is
+    /// forward-only (e.g. an IFormFile stream on some paths), it is buffered in memory.
+    /// Product images are small, so this is acceptable.
+    /// </summary>
+    private static async Task<(Stream Stream, bool OwnsStream)> ToSeekableAsync(Stream source, CancellationToken ct)
     {
-        if (_bucketEnsured)
+        if (source.CanSeek)
+            return (source, false);
+
+        var buffer = new MemoryStream();
+        await source.CopyToAsync(buffer, ct);
+        buffer.Position = 0;
+        return (buffer, true);
+    }
+
+    // ───────────────────────── Bucket bootstrap ─────────────────────────
+
+    private async Task EnsureBucketAsync(CancellationToken ct)
+    {
+        if (_bucketReady)
             return;
 
-        await _ensureLock.WaitAsync(cancellationToken);
+        await _bucketLock.WaitAsync(ct);
         try
         {
-            if (_bucketEnsured)
+            if (_bucketReady)
                 return;
 
-            try
-            {
-                await _client.GetBucketLocationAsync(new GetBucketLocationRequest
-                {
-                    BucketName = _options.BucketName
-                }, cancellationToken);
-            }
-            catch (AmazonS3Exception)
-            {
-                // S3-compatible servers (RustFS/MinIO) vary in how they report a
-                // missing bucket. Attempt to create it; "already exists" is fine.
-                try
-                {
-                    await _client.PutBucketAsync(new PutBucketRequest
-                    {
-                        BucketName = _options.BucketName
-                    }, cancellationToken);
-                    _logger.LogInformation("Created storage bucket {Bucket}", _options.BucketName);
-                }
-                catch (AmazonS3Exception createEx) when (
-                    createEx.ErrorCode is "BucketAlreadyOwnedByYou" or "BucketAlreadyExists")
-                {
-                    // Bucket is there; nothing to do.
-                }
-            }
+            if (!await AmazonS3Util.DoesS3BucketExistV2Async(_client, _bucket))
+                await CreateBucketAsync(ct);
 
-            if (_options.PublicRead)
-            {
-                await ApplyPublicReadPolicyAsync(cancellationToken);
-            }
-
-            _bucketEnsured = true;
+            _bucketReady = true;
         }
         finally
         {
-            _ensureLock.Release();
+            _bucketLock.Release();
         }
     }
 
-    private async Task ApplyPublicReadPolicyAsync(CancellationToken cancellationToken)
+    private async Task CreateBucketAsync(CancellationToken ct)
     {
-        var policy = $$"""
-        {
-          "Version": "2012-10-17",
-          "Statement": [
-            {
-              "Sid": "PublicReadGetObject",
-              "Effect": "Allow",
-              "Principal": { "AWS": ["*"] },
-              "Action": ["s3:GetObject"],
-              "Resource": ["arn:aws:s3:::{{_options.BucketName}}/*"]
-            }
-          ]
-        }
-        """;
-
         try
         {
-            await _client.PutBucketPolicyAsync(new PutBucketPolicyRequest
-            {
-                BucketName = _options.BucketName,
-                Policy = policy
-            }, cancellationToken);
+            await _client.PutBucketAsync(new PutBucketRequest { BucketName = _bucket }, ct);
+            _logger.LogInformation("Created storage bucket {Bucket}", _bucket);
         }
-        catch (AmazonS3Exception ex)
+        catch (AmazonS3Exception ex) when (ex.ErrorCode is "BucketAlreadyOwnedByYou" or "BucketAlreadyExists")
         {
-            _logger.LogWarning(ex, "Could not set public-read policy on bucket {Bucket}; images may require credentials.", _options.BucketName);
+            // Created concurrently by another instance; nothing to do.
         }
     }
 }
