@@ -7,6 +7,6 @@ namespace Catalog.Application.Common.Interfaces
     public interface IStorageServices
     {
         Task<string> UploadProductImageAsync(Guid organizationId, Guid productId, Stream imageFile, CancellationToken cancellationToken = default);
-        Task<Stream> GetProductImageAsync(Guid organizationId, Guid productId, CancellationToken cancellationToken = default);
+        Task<Stream?> GetProductImageAsync(Guid organizationId, Guid productId, CancellationToken cancellationToken = default);
     }
 }
