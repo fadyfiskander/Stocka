@@ -1,3 +1,4 @@
+using BuildingBlocks.Application.Abstractions;
 using Catalog.Application.Common.Interfaces;
 using Catalog.Application.DTOs.Product;
 using Catalog.Application.Repositories.Commands;
@@ -21,13 +22,19 @@ namespace Catalog.Application.UseCases.Products
     {
         private readonly IProductRepository _productRepository;
         private readonly ICategoryQueryRepository _categoryQueryRepository;
+        private readonly ICurrentUserService _currentUserContext;
+        private readonly IStorageServices _storageServices;
 
         public UpdateProductCommandHandler(
             IProductRepository productRepository,
-            ICategoryQueryRepository categoryQueryRepository)
+            ICategoryQueryRepository categoryQueryRepository,
+            ICurrentUserService currentUserContext,
+            IStorageServices storageServices)
         {
             _productRepository = productRepository;
             _categoryQueryRepository = categoryQueryRepository;
+            _currentUserContext = currentUserContext;
+            _storageServices = storageServices;
         }
 
         public async Task<ProductDto> Handle(UpdateProductRequest request, CancellationToken cancellationToken)
@@ -71,7 +78,21 @@ namespace Catalog.Application.UseCases.Products
                 changeRequested = true;
             }
 
-            if (request.Contract.ImagePath is not null)
+            if (request.Contract.ImageFile is not null)
+            {
+                var organizationId = _currentUserContext.OrganizationId
+                    ?? throw new ArgumentNullException(nameof(_currentUserContext.OrganizationId), "organizationId cannot be null");
+
+                var imagePath = await _storageServices.UploadProductImageAsync(
+                    organizationId,
+                    product.Id.Value,
+                    request.Contract.ImageFile,
+                    cancellationToken);
+
+                product.ChangeImage(imagePath);
+                changeRequested = true;
+            }
+            else if (request.Contract.ImagePath is not null)
             {
                 product.ChangeImage(request.Contract.ImagePath);
                 changeRequested = true;
