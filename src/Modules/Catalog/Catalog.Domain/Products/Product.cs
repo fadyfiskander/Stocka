@@ -11,7 +11,7 @@ namespace Catalog.Domain.Products
         /// required in the database, so this guarantees a valid value while still
         /// keeping the image optional for the user.
         /// </summary>
-        public const string DefaultImagePath = "/images/products/placeholder.svg";
+        //public const string DefaultImagePath = "/images/products/placeholder.svg";
 
         private Product()
         {
@@ -54,7 +54,7 @@ namespace Catalog.Domain.Products
         /// Web path to the product image. Always set: when the user provides no
         /// image it points at <see cref="DefaultImagePath"/>. Required in the database.
         /// </summary>
-        public string ImagePath { get; private set; } = DefaultImagePath;
+        public string ImagePath { get; private set; }/* = DefaultImagePath;*/
 
         public bool IsActive { get; private set; }
 
@@ -118,11 +118,9 @@ namespace Catalog.Domain.Products
                 : barcode.Trim();
         }
 
-        public void ChangeImage(string? imagePath)
+        public void ChangeImage(string imagePath)
         {
-            ImagePath = string.IsNullOrWhiteSpace(imagePath)
-                ? DefaultImagePath
-                : imagePath.Trim();
+            ImagePath = imagePath.Trim();
         }
 
         public void Activate()

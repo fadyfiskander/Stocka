@@ -20,4 +20,6 @@ public record RegisterProductCommand
 
     /// <summary>Owning category identifier.</summary>
     public Guid CategoryId { get; init; }
+
+    public Stream? ImageFile { get; init; }
 }

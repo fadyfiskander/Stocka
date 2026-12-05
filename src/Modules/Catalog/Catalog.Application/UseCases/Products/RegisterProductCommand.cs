@@ -47,8 +47,6 @@ namespace Catalog.Application.UseCases.Products
             if (organizationId is null)
                 throw new ArgumentNullException("organizationId is null, organizationId cannot be null");
 
-
-
             // Ensure basic business rules before creating entity
             var product = Product.Create(
                 organizationId.Value,
@@ -57,6 +55,17 @@ namespace Catalog.Application.UseCases.Products
                 request.Contract.SellingPrice,
                 string.IsNullOrWhiteSpace(request.Contract.Barcode) ? null : request.Contract.Barcode.Trim());
 
+            if (request.Contract.ImageFile != null)
+            {
+                var imagePath = await _storageServices.UploadProductImageAsync(
+                    organizationId.Value,
+                    product.Id.Value,
+                    request.Contract.ImageFile,
+                    cancellationToken);
+
+                product.ChangeImage(imagePath);
+            }
+                
             await _productRepository.AddAsync(product);
 
             return product.ToDto();
