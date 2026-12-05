@@ -21,11 +21,13 @@ namespace Catalog.Application.UseCases.Products
     {
         private readonly IProductRepository _productRepository;
         private readonly ICurrentUserService _currentUserContext;
+        private readonly IStorageServices _storageServices;
 
-        public RegisterProductCommandHandler(IProductRepository productRepository, ICurrentUserService currentUserContext)
+        public RegisterProductCommandHandler(IProductRepository productRepository, ICurrentUserService currentUserContext, IStorageServices storageServices)
         {
             _productRepository = productRepository;
             _currentUserContext = currentUserContext;
+            _storageServices = storageServices;
         }
 
         public async Task<ProductDto?> Handle(RegisterProductRequest request, CancellationToken cancellationToken)
@@ -44,6 +46,8 @@ namespace Catalog.Application.UseCases.Products
 
             if (organizationId is null)
                 throw new ArgumentNullException("organizationId is null, organizationId cannot be null");
+
+
 
             // Ensure basic business rules before creating entity
             var product = Product.Create(

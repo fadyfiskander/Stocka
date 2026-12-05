@@ -16,6 +16,6 @@ namespace Catalog.Application.DTOs.Product
                 product.CategoryId.Value,
                 product.SellingPrice,
                 product.IsActive,
-                product.ImagePath ?? string.Empty);
+                product.ImagePath);
     }
 }
