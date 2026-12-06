@@ -423,6 +423,10 @@
     width: calc(var(--spacing) * 9);
     height: calc(var(--spacing) * 9);
   }
+  .size-10 {
+    width: calc(var(--spacing) * 10);
+    height: calc(var(--spacing) * 10);
+  }
   .size-11 {
     width: calc(var(--spacing) * 11);
     height: calc(var(--spacing) * 11);
@@ -566,6 +570,9 @@
   }
   .max-w-\[1400px\] {
     max-width: 1400px;
+  }
+  .max-w-full {
+    max-width: 100%;
   }
   .max-w-md {
     max-width: var(--container-md);
@@ -1384,6 +1391,9 @@
   .opacity-60 {
     opacity: 60%;
   }
+  .opacity-80 {
+    opacity: 80%;
+  }
   .shadow-\[0_0_0_5px_color-mix\(in_srgb\,var\(--aside-accent\)_16\%\,transparent\)\] {
     --tw-shadow: 0 0 0 5px var(--tw-shadow-color, var(--aside-accent));
     @supports (color: color-mix(in lab, red, red)) {
@@ -1953,6 +1963,9 @@
   @media (width >= 80rem) {
     .xl\:order-none {
       order: 0;
+    }
+    .xl\:grid-cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     .xl\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
