@@ -79,7 +79,10 @@ internal sealed class StubCatalogServices : ICatalogServices
         => Task.FromResult<IEnumerable<CategoryDto>>([]);
 
     private static ProductDto Product(Guid id) =>
-        new(id, "Test product", string.Empty, Guid.Empty, 0m, true, string.Empty);
+        new(id, "Test product", string.Empty, Guid.Empty, 0m, true);
+
+    public Task<Stream> GetProductImageAsync(Guid productId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("Product images are not supported by the Inventory integration-test catalog stub.");
 }
 
 public sealed class InventoryScope : IDisposable

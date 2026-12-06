@@ -42,7 +42,7 @@ internal sealed class S3StorageServices : IStorageServices, IDisposable
     /// Uploads (or replaces) the product image and returns its object key.
     /// The key is stable and storage-agnostic; clients read the image through the app endpoint, not a storage URL.
     /// </summary>
-    public async Task<string> UploadProductImageAsync(
+    public async Task<bool> UploadProductImageAsync(
         Guid organizationId,
         Guid productId,
         Stream imageFile,
@@ -72,7 +72,7 @@ internal sealed class S3StorageServices : IStorageServices, IDisposable
                 "Uploaded product image {ProductId} to {Bucket}/{Key} ({ContentType})",
                 productId, _bucket, key, contentType);
 
-            return key;
+            return true;
         }
         finally
         {
@@ -85,7 +85,7 @@ internal sealed class S3StorageServices : IStorageServices, IDisposable
     /// Opens the product image as a stream. The caller must dispose it.
     /// Throws <see cref="FileNotFoundException"/> when the image does not exist.
     /// </summary>
-    public async Task<Stream> GetProductImageAsync(
+    public async Task<Stream?> GetProductImageAsync(
         Guid organizationId,
         Guid productId,
         CancellationToken cancellationToken = default)
@@ -203,6 +203,25 @@ internal sealed class S3StorageServices : IStorageServices, IDisposable
         catch (AmazonS3Exception ex) when (ex.ErrorCode is "BucketAlreadyOwnedByYou" or "BucketAlreadyExists")
         {
             // Created concurrently by another instance; nothing to do.
+        }
+    }
+
+    public async Task DeleteProductImageAsync(Guid organizationId, Guid productId, CancellationToken cancellationToken = default)
+    {
+        var key = BuildObjectKey(organizationId, productId);
+
+        try
+        {
+            var response = await _client.DeleteObjectAsync(new DeleteObjectRequest
+            {
+                BucketName = _bucket,
+                Key = key
+            }, cancellationToken);
+        }
+        catch (AmazonS3Exception ex) when (ex.ErrorCode is "NoSuchKey" or "NoSuchBucket"
+                                           || ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            throw new FileNotFoundException($"Product image not found: {key}", key, ex);
         }
     }
 }

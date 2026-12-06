@@ -15,7 +15,6 @@ namespace Catalog.Application.DTOs.Product
                 product.Barcode ?? string.Empty,
                 product.CategoryId.Value,
                 product.SellingPrice,
-                product.IsActive,
-                product.ImagePath);
+                product.IsActive);
     }
 }

@@ -27,7 +27,7 @@ internal sealed class LocalFileStorageServices : IStorageServices
         _logger = logger;
     }
 
-    public async Task<string> UploadProductImageAsync(
+    public async Task<bool> UploadProductImageAsync(
         Guid organizationId,
         Guid productId,
         Stream imageFile,
@@ -43,7 +43,7 @@ internal sealed class LocalFileStorageServices : IStorageServices
 
         _logger.LogInformation("Stored product image for product {ProductId} at {Path}", productId, physicalPath);
 
-        return "/" + relativePath.Replace('\\', '/');
+        return true;
     }
 
     public Task<Stream> GetProductImageAsync(
@@ -58,6 +58,19 @@ internal sealed class LocalFileStorageServices : IStorageServices
 
         Stream stream = File.OpenRead(physicalPath);
         return Task.FromResult(stream);
+    }
+
+    public Task DeleteProductImageAsync(
+        Guid organizationId,
+        Guid productId,
+        CancellationToken cancellationToken = default)
+    {
+        var physicalPath = Path.Combine(_rootPath, BuildRelativePath(organizationId, productId));
+
+        if (File.Exists(physicalPath))
+            File.Delete(physicalPath);
+
+        return Task.CompletedTask;
     }
 
     private static string BuildRelativePath(Guid organizationId, Guid productId)

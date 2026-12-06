@@ -6,13 +6,6 @@ namespace Catalog.Domain.Products
 {
     public partial class Product : AggregateRoot<ProductId>
     {
-        /// <summary>
-        /// Fixed image used when a product has no image of its own. ImagePath is
-        /// required in the database, so this guarantees a valid value while still
-        /// keeping the image optional for the user.
-        /// </summary>
-        public const string DefaultImagePath = "/images/products/placeholder.svg";
-
         private Product()
         {
             // Required by EF Core
@@ -33,7 +26,6 @@ namespace Catalog.Domain.Products
             Rename(name);
             ChangeSellingPrice(sellingPrice);
             ChangeBarcode(barcode);
-            ChangeImage(null); // no user image -> fixed placeholder
 
             IsActive = true;
         }
@@ -49,12 +41,6 @@ namespace Catalog.Domain.Products
         public decimal SellingPrice { get; private set; }
 
         public string? Barcode { get; private set; }
-
-        /// <summary>
-        /// Web path to the product image. Always set: when the user provides no
-        /// image it points at <see cref="DefaultImagePath"/>. Required in the database.
-        /// </summary>
-        public string ImagePath { get; private set; } = DefaultImagePath;
 
         public bool IsActive { get; private set; }
 
@@ -116,13 +102,6 @@ namespace Catalog.Domain.Products
             Barcode = string.IsNullOrWhiteSpace(barcode)
                 ? null
                 : barcode.Trim();
-        }
-
-        public void ChangeImage(string? imagePath)
-        {
-            ImagePath = string.IsNullOrWhiteSpace(imagePath)
-                ? DefaultImagePath
-                : imagePath.Trim();
         }
 
         public void Activate()

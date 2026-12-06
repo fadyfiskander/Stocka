@@ -3,101 +3,192 @@
     ViewData["Title"] = (Loc.IsEn ? "Product details" : "تفاصيل المنتج");
     Layout = "~/Views/Shared/_Layout.cshtml";
 
-    const string btnGhost = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-4 text-[13.5px] font-medium text-ink transition-colors hover:bg-sunken hover:no-underline";
-    const string btnPrimary = "inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-accent px-4 text-[13.5px] font-semibold text-on-accent transition-colors hover:bg-accent-hover hover:no-underline";
+    // ───────── Icons (inline SVG, no tag-helper dependency) ─────────
+    const string svgOpen = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' class='size-4 shrink-0' aria-hidden='true'>";
+    const string icBack = svgOpen + "<path d='m15 18-6-6 6-6'/></svg>";
+    const string icEdit = svgOpen + "<path d='M12 20h9'/><path d='M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'/></svg>";
+    const string icCopy = svgOpen + "<rect x='9' y='9' width='11' height='11' rx='2'/><path d='M5 15V6a2 2 0 0 1 2-2h9'/></svg>";
+    const string icChevron = svgOpen + "<path d='m6 9 6 6 6-6'/></svg>";
+    const string icBan = svgOpen + "<circle cx='12' cy='12' r='9'/><path d='M5.6 5.6l12.8 12.8'/></svg>";
+    const string icCheck = svgOpen + "<path d='M20 6 9 17l-5-5'/></svg>";
+    const string icAlert = svgOpen + "<path d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/><path d='M12 9v4M12 17h.01'/></svg>";
+
+    // ───────── Button styles ─────────
+    const string btnGhost = "inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-line bg-surface px-4 text-[13.5px] font-medium leading-none text-ink transition-colors hover:bg-sunken hover:no-underline";
+    const string btnPrimary = "inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-accent px-4 text-[13.5px] font-semibold leading-none text-on-accent transition-colors hover:bg-accent-hover hover:no-underline";
+    const string btnWarn = "inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-warn/35 bg-transparent px-4 text-[13.5px] font-medium leading-none text-warn transition-colors hover:bg-warn-tint";
+    const string btnOk = "inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-ok/35 bg-transparent px-4 text-[13.5px] font-medium leading-none text-ok transition-colors hover:bg-ok-tint";
+    const string copyBtn = "inline-flex size-6 shrink-0 items-center justify-center rounded text-ink-faint transition-colors hover:bg-sunken hover:text-ink";
     const string dt = "text-[11.5px] font-semibold tracking-wide text-ink-faint";
+
+    var imageUrl = Model is null ? null : Url.Action("GetProductImage", "Products", new { area = "Catalog", productId = Model.Id });
+
+    // ───────── Data-driven info blocks ─────────
+    // To show a new field: add a row to an existing block.
+    // To add a whole new block: add another entry to `blocks`.
+    // Empty values are hidden automatically.
+    // Row = (Label, Value, Mono, Copyable)
+    var general = new List<(string Label, string? Value, bool Mono, bool Copy)>();
+    var technical = new List<(string Label, string? Value, bool Mono, bool Copy)>();
+    var blocks = new List<(string Title, bool Open, List<(string Label, string? Value, bool Mono, bool Copy)> Rows)>();
+
+    if (Model != null)
+    {
+        general.Add((Loc.IsEn ? "Name" : "الاسم", Model.Name, false, false));
+        general.Add((Loc.IsEn ? "Category" : "التصنيف", Model.CategoryId.ToString(), true, true)); // swap with CategoryName when available
+
+        technical.Add((Loc.IsEn ? "Product ID" : "معرّف المنتج", Model.Id.ToString(), true, true));
+
+        blocks.Add((Loc.IsEn ? "General" : "معلومات عامة", true, general));
+        blocks.Add((Loc.IsEn ? "Technical info" : "معلومات تقنية", false, technical));
+    }
 }
 
 <section class="grid gap-5">
+
+    <!-- Header -->
     <header class="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-5">
-        <div>
-            <h1 class="font-bold tracking-[-.015em] text-[22px]">@(Loc.IsEn ? "Product details" : "تفاصيل المنتج")</h1>
-            <p class="mt-1.5 text-[13.5px] text-ink-soft">@(Loc.IsEn ? "Products" : "المنتجات")</p>
-        </div>
-        <a class="@btnGhost" asp-area="Catalog" asp-controller="Products" asp-action="Index">
-            <icon name="chevron-left" class="!size-4 scale-x-[var(--dir-flip)]" />@(Loc.IsEn ? "Back to list" : "العودة للقائمة")
-        </a>
-    </header>
-
-    @if (Model == null)
-    {
-        <div class="flex items-start gap-3 rounded-md border border-warn/30 bg-warn-tint px-4 py-3 text-[13.5px] text-warn">
-            <icon name="alert-triangle" class="mt-0.5 !size-[17px]" />
-            <span>@(Loc.IsEn ? "Product not found." : "المنتج غير موجود.")</span>
-        </div>
-    }
-    else
-    {
-        <div class="shadow-card rounded-lg border border-line bg-surface">
-            <div class="p-5 sm:p-6">
-                @if (!string.IsNullOrWhiteSpace(Model.ImagePath))
+        <div class="min-w-0">
+            <nav class="mb-2 flex items-center gap-1.5 text-[12.5px] text-ink-soft" aria-label="breadcrumb">
+                <a class="hover:text-ink hover:no-underline" asp-area="Catalog" asp-controller="Products" asp-action="Index">@(Loc.IsEn ? "Products" : "المنتجات")</a>
+                <span class="text-ink-faint">/</span>
+                <span class="truncate text-ink-faint">@(Model?.Name ?? (Loc.IsEn ? "Product details" : "تفاصيل المنتج"))</span>
+            </nav>
+            <div class="flex flex-wrap items-center gap-3">
+                <h1 class="font-bold tracking-[-.015em] break-words text-[22px]">@(Model?.Name ?? (Loc.IsEn ? "Product details" : "تفاصيل المنتج"))</h1>
+                @if (Model != null)
                 {
-                    <div class="mb-5 flex justify-center rounded-lg border border-line bg-sunken/40 p-4">
-                        <img src="@Model.ImagePath" alt="@Model.Name" class="max-h-[300px] rounded-md object-contain" />
-                    </div>
-                }
-
-                <dl class="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
-                    <div class="min-w-0">
-                        <dt class="@dt">@(Loc.IsEn ? "ID" : "المعرّف")</dt>
-                        <dd class="num mt-1 font-mono break-all text-[12.5px] text-ink-soft">@Model.Id</dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="@dt">@(Loc.IsEn ? "Category ID" : "معرّف التصنيف")</dt>
-                        <dd class="num mt-1 font-mono break-all text-[12.5px] text-ink-soft">@Model.CategoryId</dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="@dt">@(Loc.IsEn ? "Name" : "الاسم")</dt>
-                        <dd class="mt-1 font-bold tracking-[-.01em] text-[18px] text-ink">@Model.Name</dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="@dt">@(Loc.IsEn ? "Barcode" : "الباركود")</dt>
-                        <dd class="num mt-1 font-mono font-semibold text-[14px] text-ink">@Model.Barcode</dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="@dt">@(Loc.IsEn ? "Price" : "السعر")</dt>
-                        <dd class="num mt-1 font-bold text-[18px] text-ink">@Model.Price.ToString("N2")</dd>
-                    </div>
-                    <div class="min-w-0">
-                        <dt class="@dt">@(Loc.IsEn ? "Status" : "الحالة")</dt>
-                        <dd class="mt-1">
-                            @if (Model.IsActive)
-                            {
-                                <span class="inline-flex items-center rounded-full bg-ok-tint px-2.5 py-0.5 font-semibold text-[12px] text-ok">@(Loc.IsEn ? "Active" : "نشط")</span>
-                            }
-                            else
-                            {
-                                <span class="inline-flex items-center rounded-full bg-sunken px-2.5 py-0.5 font-semibold text-[12px] text-ink-soft">@(Loc.IsEn ? "Inactive" : "غير نشط")</span>
-                            }
-                        </dd>
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(Model.ImagePath))
+                    if (Model.IsActive)
                     {
-                        <div class="min-w-0 sm:col-span-2 lg:col-span-3">
-                            <dt class="@dt">@(Loc.IsEn ? "Image path" : "مسار الصورة")</dt>
-                            <dd class="num mt-1 font-mono break-all text-[12.5px] text-ink-soft">@Model.ImagePath</dd>
-                        </div>
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-ok-tint px-2.5 py-0.5 font-semibold text-[11.5px] text-ok">
+                            <span class="size-1.5 rounded-full bg-ok"></span>@(Loc.IsEn ? "Active" : "نشط")
+                        </span>
                     }
-                </dl>
+                    else
+                    {
+                        <span class="inline-flex items-center gap-1.5 rounded-full bg-sunken px-2.5 py-0.5 font-semibold text-[11.5px] text-ink-soft">
+                            <span class="size-1.5 rounded-full bg-ink-faint"></span>@(Loc.IsEn ? "Inactive" : "غير نشط")
+                        </span>
+                    }
+                }
             </div>
+        </div>
 
-            <div class="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-sunken/30 px-5 py-4 sm:px-6">
-                <a class="@btnPrimary" asp-area="Catalog" asp-controller="Products" asp-action="Edit" asp-route-id="@Model.Id">
-                    <icon name="pencil" class="!size-4" />@(Loc.IsEn ? "Edit" : "تعديل")
-                </a>
-                @if (Model.IsActive)
+        <div class="flex flex-wrap items-center gap-2">
+            <a class="@btnGhost" asp-area="Catalog" asp-controller="Products" asp-action="Index">
+                <span class="inline-flex scale-x-[var(--dir-flip)]">@Html.Raw(icBack)</span><span>@(Loc.IsEn ? "Back to list" : "العودة للقائمة")</span>
+            </a>
+            @if (Model != null)
+            {
+                if (Model.IsActive)
                 {
                     <form asp-area="Catalog" asp-controller="Products" asp-action="Deactivate" asp-route-id="@Model.Id" method="post">
-                        <button type="submit" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-warn/35 bg-transparent px-4 font-medium text-[13.5px] text-warn transition-colors hover:bg-warn-tint">@(Loc.IsEn ? "Deactivate" : "إيقاف")</button>
+                        <button type="submit" class="@btnWarn">@Html.Raw(icBan)<span>@(Loc.IsEn ? "Deactivate" : "إيقاف")</span></button>
                     </form>
                 }
                 else
                 {
                     <form asp-area="Catalog" asp-controller="Products" asp-action="Activate" asp-route-id="@Model.Id" method="post">
-                        <button type="submit" class="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-ok/35 bg-transparent px-4 font-medium text-[13.5px] text-ok transition-colors hover:bg-ok-tint">@(Loc.IsEn ? "Activate" : "تفعيل")</button>
+                        <button type="submit" class="@btnOk">@Html.Raw(icCheck)<span>@(Loc.IsEn ? "Activate" : "تفعيل")</span></button>
                     </form>
                 }
+                <a class="@btnPrimary" asp-area="Catalog" asp-controller="Products" asp-action="Edit" asp-route-id="@Model.Id">
+                    @Html.Raw(icEdit)<span>@(Loc.IsEn ? "Edit" : "تعديل")</span>
+                </a>
+            }
+        </div>
+    </header>
+
+    @if (Model == null)
+    {
+        <div class="flex items-start gap-3 rounded-md border border-warn/30 bg-warn-tint px-4 py-3 text-[13.5px] text-warn">
+            <span class="mt-0.5">@Html.Raw(icAlert)</span>
+            <span>@(Loc.IsEn ? "Product not found." : "المنتج غير موجود.")</span>
+        </div>
+    }
+    else
+    {
+        <div class="grid items-start gap-5 lg:grid-cols-3">
+
+            <!-- Image -->
+            <aside class="lg:col-span-1">
+                <div class="shadow-card overflow-hidden rounded-lg border border-line bg-white">
+                    <img src="@imageUrl" alt="@Model.Name"
+                         class="aspect-square w-full object-contain p-5 @(Model.IsActive ? "" : "opacity-40 grayscale")" />
+                </div>
+            </aside>
+
+            <!-- Content -->
+            <div class="grid gap-5 lg:col-span-2">
+
+                <!-- Key facts -->
+                <div class="grid gap-3 sm:grid-cols-3">
+                    <div class="shadow-card rounded-lg border border-line bg-surface p-4">
+                        <p class="@dt">@(Loc.IsEn ? "Price" : "السعر")</p>
+                        <p class="num mt-1.5 leading-none font-bold tracking-tight text-[24px] text-ink">@Model.Price.ToString("N2")</p>
+                    </div>
+
+                    <div class="shadow-card min-w-0 rounded-lg border border-line bg-surface p-4 sm:col-span-2">
+                        <p class="@dt">@(Loc.IsEn ? "Barcode" : "الباركود")</p>
+                        <div class="mt-1.5 flex items-center gap-2">
+                            <p class="num truncate font-mono leading-none font-semibold text-[18px] text-ink">@(string.IsNullOrWhiteSpace(Model.Barcode) ? "—" : Model.Barcode)</p>
+                            @if (!string.IsNullOrWhiteSpace(Model.Barcode))
+                            {
+                                <button type="button" data-copy="@Model.Barcode" class="@copyBtn" title="@(Loc.IsEn ? "Copy" : "نسخ")">@Html.Raw(icCopy)</button>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Info blocks (data-driven) -->
+                @foreach (var blk in blocks)
+                {
+                    var rows = blk.Rows.Where(r => !string.IsNullOrWhiteSpace(r.Value)).ToList();
+                    if (rows.Count == 0) { continue; }
+
+                    <details class="group shadow-card rounded-lg border border-line bg-surface" open="@blk.Open">
+                        <summary class="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 [&::-webkit-details-marker]:hidden">
+                            <h2 class="font-semibold text-[13.5px] text-ink">@blk.Title</h2>
+                            <span class="text-ink-faint transition-transform group-open:rotate-180">@Html.Raw(icChevron)</span>
+                        </summary>
+                        <dl class="grid gap-x-6 gap-y-4 border-t border-line p-5 sm:grid-cols-2">
+                            @foreach (var row in rows)
+                            {
+                                <div class="min-w-0 @(row.Mono && row.Value!.Length > 36 ? "sm:col-span-2" : "")">
+                                    <dt class="@dt">@row.Label</dt>
+                                    <dd class="mt-1 flex items-start gap-1.5">
+                                        <span class="min-w-0 break-all @(row.Mono ? "num font-mono text-[12.5px] text-ink-soft" : "text-[14px] font-medium text-ink")">@row.Value</span>
+                                        @if (row.Copy)
+                                        {
+                                            <button type="button" data-copy="@row.Value" class="@copyBtn -mt-0.5" title="@(Loc.IsEn ? "Copy" : "نسخ")">@Html.Raw(icCopy)</button>
+                                        }
+                                    </dd>
+                                </div>
+                            }
+                        </dl>
+                    </details>
+                }
+
+                @* ───────── Extension slot ─────────
+                   Future sections (stock levels, batches, movement history, price history…)
+                   go here as partials, each in its own card, e.g.:
+
+                   <partial name="_ProductStock" model="Model.Id" />
+                *@
             </div>
         </div>
     }
 </section>
+
+@section Scripts {
+    <script>
+        document.addEventListener('click', async function (e) {
+            const btn = e.target.closest('[data-copy]');
+            if (!btn) return;
+            e.preventDefault();
+            try { await navigator.clipboard.writeText(btn.dataset.copy); } catch (_) { return; }
+            btn.classList.add('text-ok');
+            setTimeout(() => btn.classList.remove('text-ok'), 1200);
+        });
+    </script>
+}

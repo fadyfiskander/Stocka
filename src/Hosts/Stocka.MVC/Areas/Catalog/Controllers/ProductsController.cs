@@ -162,8 +162,7 @@ namespace Stocka.MVC.Areas.Catalog.Controllers
                     Name = product.Name,
                     CategoryId = product.CategoryId,
                     SellingPrice = product.Price,
-                    Barcode = product.Barcode,
-                    ImagePath = product.ImagePath
+                    Barcode = product.Barcode
                 });
             }
             catch (Exception ex) when (ex is KeyNotFoundException or AggregateException)

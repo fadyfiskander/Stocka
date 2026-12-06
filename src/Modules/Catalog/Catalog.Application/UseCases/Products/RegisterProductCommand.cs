@@ -57,13 +57,11 @@ namespace Catalog.Application.UseCases.Products
 
             if (request.Contract.ImageFile != null)
             {
-                var imagePath = await _storageServices.UploadProductImageAsync(
+                await _storageServices.UploadProductImageAsync(
                     organizationId.Value,
                     product.Id.Value,
                     request.Contract.ImageFile,
                     cancellationToken);
-
-                product.ChangeImage(imagePath);
             }
                 
             await _productRepository.AddAsync(product);

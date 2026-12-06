@@ -311,17 +311,34 @@
     }
 
     /* ------------------------------------------------------------
-       6) File inputs — show chosen filename
+       6) File inputs — show chosen filename + live image preview
        ------------------------------------------------------------ */
     const FileFields = {
         init() {
             document.querySelectorAll(".file-field input[type='file']").forEach((input) => {
                 input.addEventListener("change", () => {
-                    const nameEl = input.closest(".file-field").querySelector("[data-file-name]");
-                    if (!nameEl) return;
-                    nameEl.textContent = input.files?.length
-                        ? Array.from(input.files).map((f) => f.name).join(", ")
-                        : nameEl.dataset.fileHint || "";
+                    const field = input.closest(".file-field");
+                    const nameEl = field?.querySelector("[data-file-name]");
+                    if (nameEl) {
+                        nameEl.textContent = input.files?.length
+                            ? Array.from(input.files).map((f) => f.name).join(", ")
+                            : nameEl.dataset.fileHint || "";
+                    }
+
+                    const preview = field?.querySelector("[data-file-preview]");
+                    const file = input.files?.[0];
+                    if (preview) {
+                        if (file && file.type.startsWith("image/")) {
+                            if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+                            const url = URL.createObjectURL(file);
+                            preview.dataset.objectUrl = url;
+                            preview.src = url;
+                        } else if (!file) {
+                            if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+                            delete preview.dataset.objectUrl;
+                            if (preview.dataset.defaultSrc) preview.src = preview.dataset.defaultSrc;
+                        }
+                    }
                 });
             });
         }
