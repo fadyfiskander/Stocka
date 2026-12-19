@@ -4,7 +4,7 @@
 
 [![.NET](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-MVC-512BD4?logo=dotnet)](https://learn.microsoft.com/aspnet/core)
-[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?logo=postgresql)](https://www.postgresql.org/)
+[![SQL Server](https://img.shields.io/badge/Database-SQL%20Server-CC2927?logo=microsoftsqlserver)](https://www.microsoft.com/sql-server)
 [![Status](https://img.shields.io/badge/Status-In%20Progress-orange)]()
 
 Stocka is an ERP system that helps small and medium-sized retail businesses manage their daily operations from one place: products, stock, purchasing, sales, and accounting records.
@@ -80,7 +80,7 @@ flowchart TB
     end
 
     Contracts[Module Contracts]
-    Database[(PostgreSQL)]
+    Database[(SQL Server)]
 
     User --> MVC
     MVC --> Modules
@@ -162,7 +162,8 @@ Reads and writes use separate repositories and separate tools:
 | Web Application | ASP.NET Core MVC |
 | Writes | Entity Framework Core |
 | Reads | Dapper |
-| Database | PostgreSQL |
+| Database | SQL Server |
+| Object storage | RustFS (S3-compatible) |
 | Application Flow | MediatR |
 | Validation | FluentValidation |
 | Authentication | ASP.NET Core Identity (cookies) for MVC; JWT planned for the future API |
@@ -172,16 +173,105 @@ Reads and writes use separate repositories and separate tools:
 
 ## Getting Started
 
-> Setup instructions are not ready yet. The application is still in active development, and Docker support has not been added.
+### Prerequisites
 
-Planned for this section:
+- [.NET 10 SDK](https://dotnet.microsoft.com/download) (for running without Docker)
+- [Node.js 22+](https://nodejs.org/) (for the Tailwind CSS build)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (for the containerized setup)
 
-- Prerequisites (.NET 10 SDK, PostgreSQL)
-- Configuration and environment variables
-- Running the application locally
-- Docker Compose setup
+### Option A — Run everything with Docker (recommended)
 
-*TODO: fill in once the setup is stable.*
+The Compose stack is one group named **Stocka ERP** (`stocka-erp`) that starts
+three services together and stops them together: **SQL Server**, **RustFS**
+(S3-compatible object storage for product images), and the **Stocka MVC app**.
+
+1. Copy the environment file and edit the secrets:
+
+   ```bash
+   cp .env.example .env
+   # then edit .env: set MSSQL_SA_PASSWORD, RUSTFS_ACCESS_KEY, RUSTFS_SECRET_KEY, JWT_SECRET_KEY
+   ```
+
+2. Build and start the stack:
+
+   ```bash
+   docker compose up --build
+   ```
+
+3. Open the application:
+
+   | Service | URL |
+   |---|---|
+   | Stocka MVC app | http://localhost:8080 |
+   | RustFS console | http://localhost:9001 |
+   | SQL Server | localhost:1433 |
+
+   The app runs in `Production` and serves plain HTTP on port `8080`; terminate
+   TLS at an upstream proxy before exposing it publicly. Database migrations run
+   automatically on startup (`Database__AutoMigrate=true`).
+
+To stop the stack (data is kept in named volumes):
+
+```bash
+docker compose down          # stops containers, keeps volumes
+docker compose down -v       # stops containers and deletes all data
+```
+
+### Option B — Run locally
+
+1. Start a SQL Server instance (LocalDB, a local install, or the Compose
+   `sqlserver` service), then point the connection strings in
+   `src/Hosts/Stocka.MVC/appsettings.Development.json` at it.
+
+2. (Optional) Start RustFS for product-image storage:
+
+   ```bash
+   docker compose up -d rustfs
+   ```
+
+   Without it, the app falls back to storing images on the local disk.
+
+3. Restore and run:
+
+   ```bash
+   dotnet restore
+   cd src/Hosts/Stocka.MVC
+   dotnet run
+   ```
+
+Note: in `Development` the app opens a native **Photino** desktop window in
+addition to the web server. Inside a container the window is disabled and the
+app runs headless.
+
+### Configuration reference
+
+The relevant settings, all overridable through environment variables
+(use `__` for nesting, e.g. `ConnectionStrings__DefaultConnection`):
+
+| Setting | Purpose | Default |
+|---|---|---|
+| `ConnectionStrings__DefaultConnection` | Catalog + Inventory database | LocalDB |
+| `ConnectionStrings__IdentityConnection` | Identity database | LocalDB |
+| `ConnectionStrings__OrganizationConnection` | Organization database | LocalDB |
+| `Storage__ServiceUrl` | S3/RustFS endpoint the app uses | empty (local-disk fallback) |
+| `Storage__AccessKey` / `Storage__SecretKey` | RustFS credentials | empty |
+| `Storage__BucketName` | Bucket for product images | `stocka` |
+| `Storage__PublicBaseUrl` | Browser-facing storage URL | `ServiceUrl` |
+| `Jwt__SecretKey` | JWT signing key | dev value |
+| `Database__AutoMigrate` | Apply EF migrations on startup | `true` in Docker/Development |
+| `Hosting__UseHttpsRedirection` | Redirect HTTP → HTTPS | `true` locally, `false` in Docker |
+| `Hosting__UseSecureCookies` | Force `Secure` auth cookies | `true` locally, `false` in Docker |
+| `Hosting__EnableDesktopWindow` | Open the Photino window | `true` in Development only |
+
+### Production notes
+
+- Terminate TLS at a reverse proxy / load balancer and forward the
+  `X-Forwarded-*` headers, then set `Hosting__UseSecureCookies=true`.
+- Replace every default secret (`MSSQL_SA_PASSWORD`, `JWT_SECRET_KEY`,
+  `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`) with strong, unique values.
+- Use a least-privileged SQL login instead of `sa`, and a persistent,
+  backed-up volume for SQL Server data.
+
 
 ---
 
@@ -239,7 +329,7 @@ Automated tests are planned. Each module will have its own tests that cover only
 - Add automated tests for each module.
 - Add an ASP.NET Core Web API as another entry point (JWT authentication).
 - Build a separate frontend with Next.js and TypeScript.
-- Add Docker support and improve the development and deployment setup.
+- Improve the Docker development and deployment setup (TLS terminator, CI image build).
 - Consider EF Core global query filters as an additional safety layer for write operations.
 
 The API and the separate frontend are not part of the current MVC application yet.

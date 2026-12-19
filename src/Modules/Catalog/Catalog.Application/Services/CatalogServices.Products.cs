@@ -1,4 +1,5 @@
 using BuildingBlocks.Application.Abstractions;
+using Catalog.Application.Common.Interfaces;
 using Catalog.Application.Repositories.Queries.Category;
 using Catalog.Application.Repositories.Queries.Product;
 using Catalog.Application.UseCases.Products;
@@ -19,15 +20,21 @@ public partial class CatalogServices : ICatalogServices
     private readonly IMediator _mediator;
     private readonly IProductQueryRepository _productQueryRepository;
     private readonly ICategoryQueryRepository _categoryQueryRepository;
+    private readonly IStorageServices _storageServices;
+    private readonly ICurrentUserService _currentUser;
 
     public CatalogServices(
         IMediator mediator,
         IProductQueryRepository productQueryRepository,
-        ICategoryQueryRepository categoryQueryRepository)
+        ICategoryQueryRepository categoryQueryRepository,
+        IStorageServices storageServices,
+        ICurrentUserService currentUser)
     {
         _mediator = mediator;
         _productQueryRepository = productQueryRepository;
         _categoryQueryRepository = categoryQueryRepository;
+        _storageServices = storageServices;
+        _currentUser = currentUser;
     }
 
     #region Products
@@ -74,6 +81,18 @@ public partial class CatalogServices : ICatalogServices
             return Array.Empty<ProductDto>();
 
         return await _productQueryRepository.GetByIdsAsync(productIds, cancellationToken);
+    }
+
+    public async Task<Stream?> GetProductImageAsync(Guid productId, CancellationToken cancellationToken = default)
+    {
+        if (productId == Guid.Empty)
+            throw new ArgumentException("Product ID is required.", nameof(productId));
+
+        var organizationId = _currentUser.OrganizationId;
+        if(organizationId is null)
+            throw new InvalidOperationException("Organization ID is not available in the current user context.");
+
+        return await _storageServices.GetProductImageAsync(organizationId.Value, productId, cancellationToken);
     }
     #endregion
 }

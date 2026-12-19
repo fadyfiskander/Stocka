@@ -1,0 +1,272 @@
+
+# Docker Compose project name.
+name: stocka-erp
+
+# ---------------------------------------------------------------------------
+# Stocka ERP
+#
+# Services:
+#   sqlserver     - SQL Server 2022
+#   rustfs        - S3-compatible object storage
+#   rustfs-perms  - Initializes RustFS volume permissions
+#   app           - Stocka MVC application + all referenced modules
+#
+# Start:
+#   docker compose up -d --build
+#
+# Stop:
+#   docker compose down
+#
+# Stop and delete containers without deleting data:
+#   docker compose down
+#
+# IMPORTANT:
+#   Do not use "docker compose down -v" unless you intend to delete
+#   all persistent database and object-storage data.
+#
+# Endpoints:
+#   Stocka MVC:     http://localhost:8080
+#   RustFS Console: http://localhost:9001
+#   RustFS S3 API:  http://localhost:9000
+#   SQL Server:     localhost:1433
+# ---------------------------------------------------------------------------
+
+x-stocka-labels: &stocka-labels
+  com.stocka.group: "Stocka ERP"
+  com.stocka.managed-by: "docker-compose"
+
+services:
+
+  # -------------------------------------------------------------------------
+  # SQL Server
+  # -------------------------------------------------------------------------
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: stocka-erp-sqlserver
+
+    labels: *stocka-labels
+
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set MSSQL_SA_PASSWORD in .env}
+      MSSQL_PID: "Developer"
+
+    ports:
+      - "${MSSQL_PORT:-1433}:1433"
+
+    volumes:
+      - mssql-data:/var/opt/mssql
+
+    networks:
+      - stocka
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # -------------------------------------------------------------------------
+  # RustFS volume permissions
+  # -------------------------------------------------------------------------
+  rustfs-perms:
+    image: alpine:3.24
+    container_name: stocka-erp-rustfs-perms
+
+    labels: *stocka-labels
+
+    network_mode: none
+
+    volumes:
+      - rustfs-data:/data
+      - rustfs-logs:/logs
+
+    command: >
+      sh -ec '
+        for dir in /data /logs; do
+          if [ "$$(stat -c %u:%g "$$dir")" != "10001:10001" ]; then
+            chown -R 10001:10001 "$$dir"
+          fi
+        done
+        echo "RustFS volume permissions ready"
+      '
+
+    restart: "no"
+
+  # -------------------------------------------------------------------------
+  # RustFS - S3-compatible object storage
+  # -------------------------------------------------------------------------
+  rustfs:
+    image: rustfs/rustfs:latest
+    container_name: stocka-erp-rustfs
+
+    labels: *stocka-labels
+
+    depends_on:
+      rustfs-perms:
+        condition: service_completed_successfully
+
+    security_opt:
+      - "no-new-privileges:true"
+
+    environment:
+      RUSTFS_VOLUMES: /data
+
+      RUSTFS_ADDRESS: "0.0.0.0:9000"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
+
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?set RUSTFS_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?set RUSTFS_SECRET_KEY in .env}
+
+      RUSTFS_OBS_LOGGER_LEVEL: info
+      RUSTFS_OBS_LOG_DIRECTORY: /logs
+
+    ports:
+      - "${RUSTFS_S3_PORT:-9000}:9000"
+      - "${RUSTFS_CONSOLE_PORT:-9001}:9001"
+
+    volumes:
+      - rustfs-data:/data
+      - rustfs-logs:/logs
+
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+
+    networks:
+      - stocka
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "sh",
+          "-ec",
+          "curl -fsS --connect-timeout 3 --max-time 5 http://127.0.0.1:9000/health/ready"
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # -------------------------------------------------------------------------
+  # Stocka MVC application
+  # -------------------------------------------------------------------------
+  app:
+    build:
+      context: .
+      dockerfile: src/Hosts/Stocka.MVC/Dockerfile
+
+    image: stocka-erp-app:latest
+    container_name: stocka-erp-app
+
+    labels: *stocka-labels
+
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+
+      rustfs:
+        condition: service_healthy
+
+    environment:
+
+      # ASP.NET Core
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_HTTP_PORTS: "8080"
+
+      # ---------------------------------------------------------------------
+      # SQL Server connection strings
+      # ---------------------------------------------------------------------
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=Stocka;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+
+      ConnectionStrings__IdentityConnection: "Server=sqlserver,1433;Database=Stocka.Identity;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+
+      ConnectionStrings__OrganizationConnection: "Server=sqlserver,1433;Database=Stocka.Organization;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;MultipleActiveResultSets=true"
+
+      # ---------------------------------------------------------------------
+      # JWT
+      # ---------------------------------------------------------------------
+      Jwt__SecretKey: ${JWT_SECRET_KEY:?set JWT_SECRET_KEY in .env}
+
+      # ---------------------------------------------------------------------
+      # RustFS object storage
+      # ---------------------------------------------------------------------
+      # Internal Docker network address.
+      Storage__ServiceUrl: "http://rustfs:9000"
+
+      # Credentials from .env.
+      Storage__AccessKey: ${RUSTFS_ACCESS_KEY}
+      Storage__SecretKey: ${RUSTFS_SECRET_KEY}
+
+      # Bucket configuration.
+      Storage__BucketName: ${RUSTFS_BUCKET_NAME:-stocka}
+      Storage__Region: ${RUSTFS_REGION:-us-east-1}
+      Storage__ForcePathStyle: "true"
+
+      # Private object access by default.
+      Storage__PublicRead: "false"
+      Storage__PublicBaseUrl: ""
+
+      # ---------------------------------------------------------------------
+      # Hosting
+      # ---------------------------------------------------------------------
+      Hosting__UseHttpsRedirection: "false"
+      Hosting__UseSecureCookies: "false"
+      Hosting__EnableDesktopWindow: "false"
+
+      # ---------------------------------------------------------------------
+      # Database migrations
+      # ---------------------------------------------------------------------
+      # This setting only works if the application code explicitly reads it.
+      # The current Program.cs Development-only migration block does not.
+      Database__AutoMigrate: "true"
+
+    ports:
+      - "${APP_PORT:-8080}:8080"
+
+    networks:
+      - stocka
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "curl",
+          "--fail",
+          "--silent",
+          "http://localhost:8080/health"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+# ---------------------------------------------------------------------------
+# Network
+# ---------------------------------------------------------------------------
+networks:
+  stocka:
+    driver: bridge
+
+# ---------------------------------------------------------------------------
+# Persistent volumes
+# ---------------------------------------------------------------------------
+volumes:
+  mssql-data:
+  rustfs-data:
+  rustfs-logs:

@@ -36,6 +36,8 @@ public interface ICatalogServices
 
     /// <summary>Retrieves a set of products by ID for the current Organization.</summary>
     Task<IEnumerable<ProductDto>> ListProductsByIdsAsync(IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
+
+    Task<Stream> GetProductImageAsync(Guid productId, CancellationToken cancellationToken = default);
     #endregion
 
     #region Categories

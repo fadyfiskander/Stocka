@@ -42,8 +42,6 @@ namespace Catalog.Domain.Products
 
         public string? Barcode { get; private set; }
 
-        public string? ImagePath { get; private set; }
-
         public bool IsActive { get; private set; }
 
         #endregion
@@ -104,13 +102,6 @@ namespace Catalog.Domain.Products
             Barcode = string.IsNullOrWhiteSpace(barcode)
                 ? null
                 : barcode.Trim();
-        }
-
-        public void ChangeImage(string? imagePath)
-        {
-            ImagePath = string.IsNullOrWhiteSpace(imagePath)
-                ? null
-                : imagePath.Trim();
         }
 
         public void Activate()

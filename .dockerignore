@@ -1,8 +1,5 @@
+# Build artifacts / IDE
 **/.classpath
-**/.dockerignore
-**/.env
-**/.git
-**/.gitignore
 **/.project
 **/.settings
 **/.toolstarget
@@ -13,18 +10,26 @@
 **/*.jfm
 **/azds.yaml
 **/bin
-**/charts
-**/docker-compose*
-**/Dockerfile*
+**/obj
 **/node_modules
 **/npm-debug.log
-**/obj
-**/secrets.dev.yaml
-**/values.dev.yaml
+
+# Git and local environment
+**/.git
+**/.gitignore
+!**/.gitignore
+**/.env
+**/.env.*
+!**/.env.example
+
+# Docker files are not needed inside the build context image
+**/docker-compose*
+**/Dockerfile*
+
+# Docs, generated reports, and local secrets
+docs
+graphify-out
 LICENSE
 README.md
-!**/.gitignore
-!.git/HEAD
-!.git/config
-!.git/packed-refs
-!.git/refs/heads/**
+**/secrets.dev.yaml
+**/values.dev.yaml

@@ -41,7 +41,6 @@ namespace Catalog.Domain.Tests.Entities.Products
             Assert.Equal(price, product.SellingPrice);
             Assert.Equal(barcode, product.Barcode);
             Assert.True(product.IsActive);
-            Assert.Null(product.ImagePath);
             Assert.NotEqual(default, product.Id);
         }
 
@@ -280,44 +279,6 @@ namespace Catalog.Domain.Tests.Entities.Products
 
         #endregion
 
-        #region ChangeImage
-
-        [Fact]
-        public void ChangeImage_WithValidPath_ShouldUpdateImagePath()
-        {
-            var product = CreateValidProduct();
-
-            product.ChangeImage("/images/products/rtx-4060.png");
-
-            Assert.Equal("/images/products/rtx-4060.png", product.ImagePath);
-        }
-
-        [Fact]
-        public void ChangeImage_WithWhitespacePaddedPath_ShouldTrimPath()
-        {
-            var product = CreateValidProduct();
-
-            product.ChangeImage("   /images/rtx.png   ");
-
-            Assert.Equal("/images/rtx.png", product.ImagePath);
-        }
-
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        [InlineData("   ")]
-        public void ChangeImage_WithNullOrWhitespace_ShouldSetImagePathToNull(string? imagePath)
-        {
-            var product = CreateValidProduct();
-            product.ChangeImage("/images/some.png");
-
-            product.ChangeImage(imagePath);
-
-            Assert.Null(product.ImagePath);
-        }
-
-        #endregion
-
         #region Activate / Deactivate
 
         [Fact]
@@ -388,7 +349,6 @@ namespace Catalog.Domain.Tests.Entities.Products
             product.Rename("Updated Name");
             product.ChangeSellingPrice(500m);
             product.ChangeBarcode("NEWBARCODE");
-            product.ChangeImage("/img/new.png");
             product.Deactivate();
 
             Assert.Equal(newOrganizationId, product.OrganizationId);
@@ -396,7 +356,6 @@ namespace Catalog.Domain.Tests.Entities.Products
             Assert.Equal("Updated Name", product.Name);
             Assert.Equal(500m, product.SellingPrice);
             Assert.Equal("NEWBARCODE", product.Barcode);
-            Assert.Equal("/img/new.png", product.ImagePath);
             Assert.False(product.IsActive);
         }
 

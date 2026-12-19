@@ -37,10 +37,6 @@ namespace Catalog.Infrastructure.Configurations
                 .HasColumnType("DECIMAL(7,2)");
 
             builder
-                .Property(p => p.ImagePath)
-                .IsRequired(false);
-
-            builder
                 .Property(p => p.CategoryId)
                 .HasConversion(p => p.Value, p => CategoryId.FromGuid(p));
 

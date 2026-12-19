@@ -15,8 +15,7 @@ internal sealed class ProductQueryRepository : QueryRepository, IProductQueryRep
         Barcode,
         CategoryId,
         SellingPrice AS [Price],
-        IsActive,
-        ImagePath
+        IsActive
         """;
 
     public ProductQueryRepository(

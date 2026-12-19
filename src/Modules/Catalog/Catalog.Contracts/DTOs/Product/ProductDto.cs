@@ -13,7 +13,6 @@ namespace Catalog.Contracts.DTOs.Product
         string Barcode,
         Guid CategoryId,
         decimal Price,
-        bool IsActive,
-        string ImagePath
+        bool IsActive
     );
 }
